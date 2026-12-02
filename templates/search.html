@@ -18,7 +18,7 @@
 
   <ul>
     {% for business in businesses %}
-    <li><a class="link" href="/getProfile/{{ business.business_name }}">{{ business.business_name }}</a></li>
+    <li><a class="link" href="{{ url_for('getProfile', account_id=business.account_id) }}">{{ business.business_name }}</a></li>
     {% endfor %}
   </ul>
 {% endif %}
