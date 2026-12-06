@@ -28,6 +28,7 @@
           <button type="submit">Log out</button>
         </form>
       </li>
+      <li><a href="{{url_for('customer_dashboard')}}">Profile</a></li>
     {% else %}
       <li><a href="{{url_for('login')}}">Log in</a></li>
       <li><a href="{{url_for('join')}}">Join</a></li>

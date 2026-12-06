@@ -269,6 +269,19 @@ def customer_profile(customer_id):
                            customer=customer, bookings=bookings,
                            inquiries=inquiries)
 
+@app.route('/customer-dashboard')
+def customer_dashboard():
+    """Show the customer's dashboard with their information and interactions."""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    with dbi.connect() as conn:
+        customer = customer_db.get_customer(conn, account_id)
+        bookings = customer_db.get_bookings_with_business(conn, account_id, None)
+        inquiries = customer_db.get_inquiries_with_business(conn, account_id, None)
+    return render_template('customer-dash.html', page_title='Customer Dashboard',
+                           customer=customer, bookings=bookings, inquiries=inquiries)
 
 @app.route('/post/<int:post_id>')
 def show_post(post_id):
