@@ -3,6 +3,7 @@ Author: Aldyn Borello, Sophia Zhang
 """
 from flask import (Flask, render_template, make_response, url_for, request,
                    redirect, flash, session, send_from_directory, jsonify)
+from pymysql.err import IntegrityError
 from werkzeug.utils import secure_filename
 app = Flask(__name__)
 
@@ -351,13 +352,19 @@ def getProfile(account_id):
                 business_name = "None"
             return render_template('business-profile.html', page_title=account_id, account_id=account_id, contact_info=contact_info, description=description, business_name=business_name, account_type=account_type)
 
-@app.route('/follow/<account_id>')
+@app.route('/follow/<account_id>', methods=['POST'])
 def follow_business(account_id):
     # Implementation for following a business
+    customer_id = session.get('account_id')
+    business_id = request.form.get('business_id')
     with dbi.connect() as conn:
         with dbi.dict_cursor(conn) as curs:
             curs.execute('use szab304_db')
-            curs.execute('''insert into following (cid, bid) values (%s, %s)''', (account_id, business_id))
+            try:
+                curs.execute('''insert into following (cid, bid) values (%s, %s)''', (customer_id, business_id))
+            except IntegrityError:
+                flash('You are already following this business.')
+            conn.commit()
     return redirect(url_for('getProfile', account_id=account_id))
 
 if __name__ == '__main__':
