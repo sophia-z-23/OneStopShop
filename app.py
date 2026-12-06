@@ -390,6 +390,19 @@ def followed_businesses():
             businesses = curs.fetchall()
     return render_template('followed-businesses.html', page_title='Followed Businesses', businesses=businesses)
 
+@app.route('/like/<post_id>', methods=['POST'])
+def like_post(post_id):
+    uid = session.get('account_id')
+    with dbi.connect() as conn:
+        with dbi.dict_cursor(conn) as curs:
+            curs.execute('use szab304_db')
+            try:
+                curs.execute('''insert into likes (post_id, uid) values (%s, %s)''', (post_id, uid))
+            except IntegrityError:
+                flash('You have already liked this post.')
+            conn.commit()
+    return redirect(url_for('customer_dashboard', account_id=uid))
+
 if __name__ == '__main__':
     import sys, os
     if len(sys.argv) > 1:
