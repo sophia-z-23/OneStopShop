@@ -284,8 +284,10 @@ def customer_dashboard():
         with dbi.dict_cursor(conn) as curs:
             curs.execute('''select * from following where cid = %s''', (account_id,))
             following = curs.fetchall()
+            curs.execute('''select * from business where account_id in (select bid from following where cid = %s)''', (account_id,))
+            businesses = curs.fetchall()
     return render_template('customer-dash.html', page_title='Customer Dashboard',
-                           customer=customer, bookings=bookings, inquiries=inquiries, following=following)
+                           customer=customer, bookings=bookings, inquiries=inquiries, following=following, businesses=businesses)
 
 @app.route('/post/<int:post_id>')
 def show_post(post_id):

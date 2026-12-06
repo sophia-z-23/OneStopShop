@@ -12,8 +12,12 @@
     <input id="bname-title" name="search-bname" value="" placeholder="Test Business">
     <p><input type="submit" value="Search"></p>
 </form>
-<p>{{ customer['username'] }}</p>
 <p>{{ bookings|length }} bookings</p>
 <p>{{ inquiries|length }} inquiries</p>
-<p>{{ following|length }} businesses following</p>
+<p>{{ following|length }} businesses following:</p>
+
+{% for business in businesses %}
+  <p>{{ business['business_name'] }}</p>
+{% endfor %}
+
 {% endblock %}
