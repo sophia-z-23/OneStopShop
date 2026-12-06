@@ -7,7 +7,15 @@
   </ul>
 </nav>
 
-<p>{{ business_name }}:</p>
+<p>{{ business_name }}</p>
 <p>Email: {{ contact_info }}</p>
 <p>About: {{ description }}</p>
+
+{% if account_type == 'customer' %}
+  <form action="{{ url_for('follow_business', account_id=account_id) }}" method="POST">
+    <input type="hidden" name="business_id" value="{{ account_id }}">
+    <button type="submit">Follow</button>
+  </form>
+{% endif %}
+
 {% endblock %}

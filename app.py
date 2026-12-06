@@ -280,8 +280,11 @@ def customer_dashboard():
         customer = customer_db.get_customer(conn, account_id)
         bookings = customer_db.get_bookings_with_business(conn, account_id, None)
         inquiries = customer_db.get_inquiries_with_business(conn, account_id, None)
+        with dbi.dict_cursor(conn) as curs:
+            curs.execute('''select * from following where cid = %s''', (account_id,))
+            following = curs.fetchall()
     return render_template('customer-dash.html', page_title='Customer Dashboard',
-                           customer=customer, bookings=bookings, inquiries=inquiries)
+                           customer=customer, bookings=bookings, inquiries=inquiries, following=following)
 
 @app.route('/post/<int:post_id>')
 def show_post(post_id):
@@ -328,6 +331,7 @@ def search():
 
 @app.route('/getProfile/<account_id>')
 def getProfile(account_id):
+    account_type = session.get('account_type')
     with dbi.connect() as conn:
         with dbi.dict_cursor(conn) as curs:
             curs.execute('use szab304_db')
@@ -345,7 +349,16 @@ def getProfile(account_id):
                 business_name = business['business_name']
             except:
                 business_name = "None"
-            return render_template('business-profile.html', page_title=account_id, account_id=account_id, contact_info=contact_info, description=description, business_name=business_name)
+            return render_template('business-profile.html', page_title=account_id, account_id=account_id, contact_info=contact_info, description=description, business_name=business_name, account_type=account_type)
+
+@app.route('/follow/<account_id>')
+def follow_business(account_id):
+    # Implementation for following a business
+    with dbi.connect() as conn:
+        with dbi.dict_cursor(conn) as curs:
+            curs.execute('use szab304_db')
+            curs.execute('''insert into following (cid, bid) values (%s, %s)''', (account_id, business_id))
+    return redirect(url_for('getProfile', account_id=account_id))
 
 if __name__ == '__main__':
     import sys, os
