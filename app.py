@@ -18,6 +18,7 @@ import customer_db
 
 # we need a secret_key to use flash() and sessions
 app.secret_key = secrets.token_hex()
+app.config['UPLOADS'] = os.path.join(app.root_path, 'uploads')
 
 # configure DBI
 print(dbi.conf('szab304_db'))
@@ -286,8 +287,18 @@ def customer_dashboard():
             following = curs.fetchall()
             curs.execute('''select * from business where account_id in (select bid from following where cid = %s)''', (account_id,))
             businesses = curs.fetchall()
+            curs.execute('''select p.post_id, p.account_id, p.post_type, p.image_link, p.created_at,
+            p.title, p.description, p.price, 
+            b.business_name as business_name
+            from posting p
+            inner join following f on p.account_id = f.bid
+            inner join business b on p.account_id = b.account_id
+            where f.cid = %s
+            order by p.created_at desc, p.post_id desc
+            limit 20''', (account_id,))
+            postings = curs.fetchall()
     return render_template('customer-dash.html', page_title='Customer Dashboard',
-                           customer=customer, bookings=bookings, inquiries=inquiries, following=following, businesses=businesses)
+                           customer=customer, bookings=bookings, inquiries=inquiries, following=following, businesses=businesses, postings=postings)
 
 @app.route('/post/<int:post_id>')
 def show_post(post_id):
@@ -368,6 +379,16 @@ def follow_business(account_id):
                 flash('You are already following this business.')
             conn.commit()
     return redirect(url_for('getProfile', account_id=account_id))
+
+@app.route('/followed-businesses/')
+def followed_businesses():
+    customer_id = session.get('account_id')
+    with dbi.connect() as conn:
+        with dbi.dict_cursor(conn) as curs:
+            curs.execute('use szab304_db')
+            curs.execute('''select b.business_name, b.account_id from business b join following f on b.account_id = f.bid where f.cid = %s''', (customer_id,))
+            businesses = curs.fetchall()
+    return render_template('followed-businesses.html', page_title='Followed Businesses', businesses=businesses)
 
 if __name__ == '__main__':
     import sys, os

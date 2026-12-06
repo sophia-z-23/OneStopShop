@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block main_content %}
+
+{% for business in businesses %}
+  <p>{{ business['business_name'] }}</p>
+{% endfor %}
+
+{% endblock %}

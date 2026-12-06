@@ -3,21 +3,38 @@
 {% block main_content %}
 <h1>Dashboard</h1>
 
-<p>Welcome to One Stop Shop. This is your dashboard.</p>
+<p>Welcome to One Stop Shop {{ customer['username'] }}. This is your dashboard.</p>
 
-<h2>Search</h2>
-
-<form method="GET" action="{{url_for('search')}}">
-    <label for="bname-title">Business Name: </label>
-    <input id="bname-title" name="search-bname" value="" placeholder="Test Business">
-    <p><input type="submit" value="Search"></p>
-</form>
+<p>You currently have: </p>
 <p>{{ bookings|length }} bookings</p>
 <p>{{ inquiries|length }} inquiries</p>
-<p>{{ following|length }} businesses following:</p>
+<p>You are following {{ following|length }} businesses.</p>
 
-{% for business in businesses %}
-  <p>{{ business['business_name'] }}</p>
-{% endfor %}
+<a href="{{ url_for('followed_businesses') }}">View Followed Businesses</a>
+
+<h2>Recent Postings from Followed Businesses</h2>
+{% if postings %}
+    {% for posting in postings %}
+        <div class="post-item">
+            <p>
+                <strong>({{ posting.business_name }})</strong>
+                <span>- {{ posting.post_type }}</span>
+                {% if posting.created_at %}
+                    <small> {{ posting.created_at }}</small>
+                {% endif %}
+            </p>
+
+            {% if posting.image_link %}
+                <img src="{{ url_for('post_image', post_id=posting.post_id) }}"
+                     alt="{{ posting.post_type }} post by {{ posting.business_name }}"
+                     style="max-width: 300px"
+                     class="img-responsive">
+            {% endif %}
+        </div>
+    {% endfor %}
+
+{% else %}
+  <p>No recent postings from followed businesses.</p>
+{% endif %}
 
 {% endblock %}
