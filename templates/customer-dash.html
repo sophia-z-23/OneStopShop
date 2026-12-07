@@ -41,8 +41,12 @@
                 <input type="text" name="comment" placeholder="Write a comment" required>
             </form>
 
+            <form method="POST" action="{{ url_for('delete_comment', post_id=posting.post_id) }}">
+                <button type="submit">Delete Comment</button>
+            </form>
+
             {% for c in posting.comments %}
-                <p><strong>{{ c.username }}:</strong> {{ c.comment }}</p>
+                <p><strong>{{ c.uid }}:</strong> {{ c.comment }}</p>
             {% endfor %}
         </div>
     {% endfor %}

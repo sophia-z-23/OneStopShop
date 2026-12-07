@@ -433,6 +433,22 @@ def comment_post(post_id):
             conn.commit()
     return redirect(url_for('customer_dashboard', account_id=uid))
 
+@app.route('/delete-comment/<post_id>', methods=['POST'])
+def delete_comment(post_id):
+    uid = session.get('account_id')
+    if uid is None:
+        flash('Please log in to delete comments.')
+        return redirect(url_for('login'))
+
+    with dbi.connect() as conn:
+        with dbi.dict_cursor(conn) as curs:
+            curs.execute('use szab304_db')
+            curs.execute('''delete from comments where post_id = %s and uid = %s''', (post_id, uid))
+            conn.commit()
+            
+    flash('Comment deleted.')
+    return redirect(url_for('customer_dashboard', account_id=uid))
+
 if __name__ == '__main__':
     import sys, os
     if len(sys.argv) > 1:
