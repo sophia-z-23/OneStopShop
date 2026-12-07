@@ -33,8 +33,17 @@
 
             <form method="POST" action="{{ url_for('like_post', post_id=posting.post_id) }}">
                 <button type="submit">Like</button>
-                <p>Likes: {{ posting.like_count }}</p>
+                <span>Likes: {{ posting.like_count }}</span>
             </form>
+
+            <form method="POST" action="{{ url_for('comment_post', post_id=posting.post_id) }}">
+                <button type="submit">Comment</button>
+                <input type="text" name="comment" placeholder="Write a comment" required>
+            </form>
+
+            {% for c in posting.comments %}
+                <p><strong>{{ c.username }}:</strong> {{ c.comment }}</p>
+            {% endfor %}
         </div>
     {% endfor %}
 

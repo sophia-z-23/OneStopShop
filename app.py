@@ -408,16 +408,30 @@ def like_post(post_id):
                 curs.execute('''insert into likes (post_id, uid) values (%s, %s)''', (post_id, uid))
                 flash('Like added.')
             conn.commit()
-    #like_count = get_likes(post_id)
-    return redirect(url_for('customer_dashboard', account_id=uid, ))#like_count=like_count))
+    return redirect(url_for('customer_dashboard', account_id=uid, ))
 
-def get_likes(post_id):
+@app.route('/comment/<post_id>', methods=['POST'])
+def comment_post(post_id):
+    uid = session.get('account_id')
+    if uid is None:
+        flash('Please log in to comment.')
+        return redirect(url_for('login'))
+
+    comment = (request.form.get('comment') or '').strip()
+    if not comment:
+        flash('Please enter a comment.')
+        return redirect(url_for('customer_dashboard', account_id=uid))
+
     with dbi.connect() as conn:
         with dbi.dict_cursor(conn) as curs:
             curs.execute('use szab304_db')
-            curs.execute('''select count(*) as like_count from likes where post_id = %s''', (post_id,))
-            row = curs.fetchone()
-            return row['like_count'] if row else 0
+            try:
+                curs.execute('''insert into comments (post_id, uid, comment) values (%s, %s, %s)''', (post_id, uid, comment))
+                flash('Comment added.')
+            except IntegrityError:
+                flash('You have already commented on this post.')
+            conn.commit()
+    return redirect(url_for('customer_dashboard', account_id=uid))
 
 if __name__ == '__main__':
     import sys, os
