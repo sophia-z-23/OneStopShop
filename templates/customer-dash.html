@@ -33,6 +33,7 @@
 
             <form method="POST" action="{{ url_for('like_post', post_id=posting.post_id) }}">
                 <button type="submit">Like</button>
+                <p>Likes: {{ posting.like_count }}</p>
             </form>
         </div>
     {% endfor %}

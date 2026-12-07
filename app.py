@@ -289,11 +289,14 @@ def customer_dashboard():
             businesses = curs.fetchall()
             curs.execute('''select p.post_id, p.account_id, p.post_type, p.image_link, p.created_at,
             p.title, p.description, p.price, 
-            b.business_name as business_name
+            b.business_name as business_name,
+            count(l.post_id) as like_count
             from posting p
             inner join following f on p.account_id = f.bid
             inner join business b on p.account_id = b.account_id
+            left join likes l on p.post_id = l.post_id
             where f.cid = %s
+            group by p.post_id, b.business_name
             order by p.created_at desc, p.post_id desc
             limit 20''', (account_id,))
             postings = curs.fetchall()
@@ -396,12 +399,25 @@ def like_post(post_id):
     with dbi.connect() as conn:
         with dbi.dict_cursor(conn) as curs:
             curs.execute('use szab304_db')
-            try:
+            curs.execute('''select * from likes where post_id = %s and uid = %s limit 1''', (post_id, uid))
+            existing = curs.fetchone()
+            if existing:
+                curs.execute('''delete from likes where post_id = %s and uid = %s''', (post_id, uid))
+                flash('Like removed.')
+            else:
                 curs.execute('''insert into likes (post_id, uid) values (%s, %s)''', (post_id, uid))
-            except IntegrityError:
-                flash('You have already liked this post.')
+                flash('Like added.')
             conn.commit()
-    return redirect(url_for('customer_dashboard', account_id=uid))
+    #like_count = get_likes(post_id)
+    return redirect(url_for('customer_dashboard', account_id=uid, ))#like_count=like_count))
+
+def get_likes(post_id):
+    with dbi.connect() as conn:
+        with dbi.dict_cursor(conn) as curs:
+            curs.execute('use szab304_db')
+            curs.execute('''select count(*) as like_count from likes where post_id = %s''', (post_id,))
+            row = curs.fetchone()
+            return row['like_count'] if row else 0
 
 if __name__ == '__main__':
     import sys, os
