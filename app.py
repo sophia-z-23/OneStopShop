@@ -242,9 +242,9 @@ def my_postings():
             flash('Only business accounts have postings')
             return redirect(url_for('index'))
         posts = posting_db.get_postings_by_account(conn, account_id)
+        followers = posting_db.count_followers(conn, account_id)
     return render_template('my_postings.html', page_title='My Postings',
-                           posts=posts)
-
+                           posts=posts, followers=followers)
 
 @app.route('/customer/<int:customer_id>')
 def customer_profile(customer_id):
@@ -312,9 +312,43 @@ def show_post(post_id):
             flash('No such posting')
             return redirect(url_for('index'))
         slots = posting_db.get_time_slots(conn, post_id)
+        like_count = posting_db.count_likes(conn, post_id)
+        comments = posting_db.get_comments(conn, post_id)
+    # only the business that made this posting gets reply forms
+    is_owner = session.get('account_id') == post['account_id']
     return render_template('post.html', page_title=post['title'],
-                           post=post, slots=slots)
+                           post=post, slots=slots, like_count=like_count,
+                           comments=comments, is_owner=is_owner)
 
+
+@app.route('/reply/<int:post_id>/<int:uid>', methods=['POST'])
+def reply_comment(post_id, uid):
+    """The business that owns a posting replies to (or edits its reply
+    to, or removes its reply to) customer uid's comment on the posting"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    remove = request.form.get('action') == 'remove'
+    reply = request.form.get('reply', '').strip()
+    if not remove and not reply:
+        flash('Please enter a reply')
+        return redirect(url_for('show_post', post_id=post_id))
+    if len(reply) > 1000:
+        flash('Replies can be at most 1000 characters')
+        return redirect(url_for('show_post', post_id=post_id))
+    with dbi.connect() as conn:
+        post = posting_db.get_posting(conn, post_id)
+        if post is None or post['account_id'] != account_id:
+            flash('You can only reply to comments on your own postings')
+            return redirect(url_for('index'))
+        if not posting_db.comment_exists(conn, post_id, uid):
+            flash('That comment no longer exists')
+            return redirect(url_for('show_post', post_id=post_id))
+        posting_db.set_reply(conn, post_id, uid, None if remove else reply)
+        conn.commit()
+    flash('Reply removed' if remove else 'Reply saved')
+    return redirect(url_for('show_post', post_id=post_id))
 
 @app.route('/post-image/<int:post_id>')
 def post_image(post_id):
@@ -354,6 +388,7 @@ def getProfile(account_id):
             curs.execute('use szab304_db')
             curs.execute('''select contact_info, description, business_name from business where account_id = %s''', (account_id,))
             business = curs.fetchone()
+            followers = posting_db.count_followers(conn, account_id)
             try:
                 contact_info = business['contact_info']
             except:
@@ -366,7 +401,7 @@ def getProfile(account_id):
                 business_name = business['business_name']
             except:
                 business_name = "None"
-            return render_template('business-profile.html', page_title=account_id, account_id=account_id, contact_info=contact_info, description=description, business_name=business_name, account_type=account_type)
+            return render_template('business-profile.html', page_title=account_id, account_id=account_id, contact_info=contact_info, description=description, business_name=business_name, account_type=account_type, followers=followers)
 
 @app.route('/follow/<account_id>', methods=['POST'])
 def follow_business(account_id):

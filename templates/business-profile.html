@@ -10,6 +10,7 @@
 <p>{{ business_name }}</p>
 <p>Email: {{ contact_info }}</p>
 <p>About: {{ description }}</p>
+<p>Followers: {{ followers }}</p>
 
 {% if account_type == 'customer' %}
   <form action="{{ url_for('follow_business', account_id=account_id) }}" method="POST">

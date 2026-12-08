@@ -3,11 +3,13 @@
 {% block main_content %}
 <h1>My Postings</h1>
 
+<p>Followers: {{ followers }}</p>
+
 <p><a href="{{ url_for('new_post') }}">Create a new posting</a></p>
 
 {% if posts %}
 <table>
-  <tr><th>Image</th><th>Title</th><th>Type</th><th>Price</th><th>Created</th></tr>
+  <tr><th>Image</th><th>Title</th><th>Type</th><th>Price</th><th>Likes</th><th>Comments</th><th>Created</th></tr>
   {% for post in posts %}
   <tr>
     <td>
@@ -18,6 +20,8 @@
     <td><a href="{{ url_for('show_post', post_id=post.post_id) }}">{{ post.title or '(untitled)' }}</a></td>
     <td>{{ 'Service' if post.post_type == 'scheduling' else 'Item' }}</td>
     <td>{% if post.price is not none %}${{ '%.2f' | format(post.price) }}{% endif %}</td>
+    <td>{{ post.like_count }}</td>
+    <td><a href="{{ url_for('show_post', post_id=post.post_id) }}">{{ post.comment_count }}</a></td>
     <td>{{ post.created_at or '' }}</td>
   </tr>
   {% endfor %}
