@@ -27,4 +27,34 @@
   {% endfor %}
 </ul>
 {% endif %}
+
+<p>Likes: {{ like_count }}</p>
+
+<h2>Comments ({{ comments|length }})</h2>
+{% if comments %}
+<ul>
+  {% for c in comments %}
+  <li>
+    <p><strong>{{ c.username }}:</strong> {{ c.comment }}</p>
+    {% if c.reply %}
+    <p><em>Reply from the business:</em> {{ c.reply }}</p>
+    {% endif %}
+    {% if is_owner %}
+    <form method="post" action="{{ url_for('reply_comment', post_id=post.post_id, uid=c.uid) }}">
+      <label>{{ 'Edit your reply' if c.reply else 'Reply' }}
+        <input type="text" name="reply" maxlength="1000" value="{{ c.reply or '' }}">
+      </label>
+      <button type="submit">{{ 'Update reply' if c.reply else 'Reply' }}</button>
+      {% if c.reply %}
+      <button type="submit" name="action" value="remove">Remove reply</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No comments yet.</p>
+{% endif %}
+
 {% endblock %}
