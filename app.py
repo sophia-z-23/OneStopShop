@@ -285,8 +285,10 @@ def customer_dashboard():
         with dbi.dict_cursor(conn) as curs:
             curs.execute('''select * from following where cid = %s''', (account_id,))
             following = curs.fetchall()
+
             curs.execute('''select * from business where account_id in (select bid from following where cid = %s)''', (account_id,))
             businesses = curs.fetchall()
+
             curs.execute('''select p.post_id, p.account_id, p.post_type, p.image_link, p.created_at,
             p.title, p.description, p.price, 
             b.business_name as business_name,
@@ -300,6 +302,20 @@ def customer_dashboard():
             order by p.created_at desc, p.post_id desc
             limit 20''', (account_id,))
             postings = curs.fetchall()
+
+            # Fetch time slots for each posting
+            scheduling_ids = [p['post_id'] for p in postings if p['post_type'] == 'scheduling']
+            slots_by_post = {}
+            if scheduling_ids:
+                placeholders = ', '.join(['%s'] * len(scheduling_ids))
+                curs.execute(f'''select slot_id,post_id, start_time, end_time, customer_id
+                from time_slot
+                where post_id in ({placeholders})
+                order by start_time asc''', tuple(scheduling_ids))
+                for slot in curs.fetchall():
+                    slots_by_post.setdefault(slot['post_id'], []).append(slot)
+            for post in postings:
+                post['time_slots'] = slots_by_post.get(post['post_id'], [])
     return render_template('customer-dash.html', page_title='Customer Dashboard',
                            customer=customer, bookings=bookings, inquiries=inquiries, following=following, businesses=businesses, postings=postings)
 
@@ -497,6 +513,49 @@ def delete_comment(post_id):
             
     flash('Comment deleted.')
     return redirect(url_for('customer_dashboard', account_id=uid))
+
+@app.route('/book-slot/<int:slot_id>', methods=['POST'])
+def book_slot(slot_id):
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in to book slots.')
+        return redirect(url_for('login'))
+
+    with dbi.connect() as conn:
+        with dbi.dict_cursor(conn) as curs:
+            curs.execute('use szab304_db')
+            rows = curs.execute('''update time_slot 
+            set customer_id = %s 
+            where slot_id = %s''', (account_id, slot_id))
+            conn.commit()
+    if rows == 0:
+        flash('Slot is already booked or does not exist.')
+    else:
+        flash('Time slot booked successfully.')
+
+    return redirect(url_for('customer_dashboard', account_id=account_id))
+
+@app.route('/unbook-slot/<int:slot_id>', methods=['POST'])
+def unbook_slot(slot_id):
+    """Cancel a booking for a time slot. Only the customer who booked it can unbook it."""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in to unbook slots.')
+        return redirect(url_for('login'))
+
+    with dbi.connect() as conn:
+        with dbi.dict_cursor(conn) as curs:
+            curs.execute('use szab304_db')
+            rows = curs.execute('''update time_slot 
+            set customer_id = NULL 
+            where slot_id = %s and customer_id = %s''', (slot_id, account_id))
+            conn.commit()
+    if rows == 0:
+        flash('You have not booked this slot or it does not exist.')
+    else:
+        flash('Time slot unbooked successfully.')
+
+    return redirect(url_for('customer_dashboard', account_id=account_id))
 
 if __name__ == '__main__':
     import sys, os

@@ -5,9 +5,6 @@
 
 <p>Welcome to One Stop Shop {{ customer['username'] }}. This is your dashboard.</p>
 
-<p>You currently have: </p>
-<p>{{ bookings|length }} bookings</p>
-<p>{{ inquiries|length }} inquiries</p>
 <p>You are following {{ following|length }} businesses.</p>
 
 <a href="{{ url_for('followed_businesses') }}">View Followed Businesses</a>
@@ -24,11 +21,59 @@
                 {% endif %}
             </p>
 
+            {% if posting.title %}
+                <h3>{{ posting.title }}</h3>
+            {% endif %}
+
+            {% if posting.description %}
+                <p>{{ posting.description }}</p>
+            {% endif %}
+
+            {% if posting.post_type == 'item' and posting.price %}
+                <p><strong>Price:</strong> ${{ posting.price }}</p>
+            {% endif %}
+
             {% if posting.image_link %}
                 <img src="{{ url_for('post_image', post_id=posting.post_id) }}"
                      alt="{{ posting.post_type }} post by {{ posting.business_name }}"
                      style="max-width: 300px"
                      class="img-responsive">
+            {% endif %}
+
+            {% if posting.post_type == 'scheduling' %}
+                <div class="time-slots">
+                    <h4>Available Slots:</h4>
+                    {% if posting.time_slots %}
+                        <ul>
+                            {% for slot in posting.time_slots %}
+                                <li>
+                                    <span>
+                                        {{ slot.start_time.strftime('%b %d, %Y %I:%M %p') }} - {{ slot.end_time.strftime('%I:%M %p') }}
+                                    </span>
+                                    {% if slot.customer_id is none and slot.get('slot_id') %}
+                                        <form method="POST" action="{{ url_for('book_slot', slot_id=slot.slot_id) }}" style="display:inline;">
+                                            <button type="submit">Book</button>
+                                        </form>
+                                    {% elif slot.customer_id is none %}
+                                        <span><em>(Booking unavailable)</em></span>
+                                    {% elif slot.customer_id == session['account_id'] %}
+                                        <span>Booked by you</span>
+                                        {% if slot.get('slot_id') %}
+                                            <form method="POST" action="{{ url_for('unbook_slot', slot_id=slot.slot_id) }}" style="display:inline;">
+                                                <button type="submit">Cancel Booking</button>
+                                            </form>
+                                        {% endif %}
+                                    {% else %}
+                                        <span>Unavailable</span>
+                                    {% endif %}
+
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p>No available slots.</p>
+                    {% endif %}
+                </div>
             {% endif %}
 
             <form method="POST" action="{{ url_for('like_post', post_id=posting.post_id) }}">
