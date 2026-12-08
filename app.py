@@ -160,9 +160,7 @@ def new_post():
     if account_id is None:
         flash('Please log in first')
         return redirect(url_for('login'))
-    with dbi.connect() as conn:
-        business = posting_db.is_business(conn, account_id)
-    if not business:
+    if session.get('account_type') != 'business': #fixed according to comments
         flash('Only business accounts can create postings')
         return redirect(url_for('index'))
     if request.method == 'GET':
