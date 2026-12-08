@@ -378,8 +378,22 @@ def follow_business(account_id):
             curs.execute('use szab304_db')
             try:
                 curs.execute('''insert into following (cid, bid) values (%s, %s)''', (customer_id, business_id))
+                flash('You are now following this business.')
             except IntegrityError:
                 flash('You are already following this business.')
+            conn.commit()
+    return redirect(url_for('getProfile', account_id=account_id))
+
+@app.route('/unfollow/<account_id>', methods=['POST'])
+def unfollow_business(account_id):
+    # Implementation for unfollowing a business
+    customer_id = session.get('account_id')
+    business_id = request.form.get('business_id')
+    with dbi.connect() as conn:
+        with dbi.dict_cursor(conn) as curs:
+            curs.execute('use szab304_db')
+            curs.execute('''delete from following where cid = %s and bid = %s''', (customer_id, business_id))
+            flash('You have unfollowed this business.')
             conn.commit()
     return redirect(url_for('getProfile', account_id=account_id))
 

@@ -16,6 +16,11 @@
     <input type="hidden" name="business_id" value="{{ account_id }}">
     <button type="submit">Follow</button>
   </form>
+  
+  <form action="{{ url_for('unfollow_business', account_id=account_id) }}" method="POST">
+    <input type="hidden" name="business_id" value="{{ account_id }}">
+    <button type="submit">Unfollow</button>
+  </form>
 {% endif %}
 
 {% endblock %}

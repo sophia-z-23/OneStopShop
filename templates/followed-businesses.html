@@ -2,8 +2,11 @@
 
 {% block main_content %}
 
-{% for business in businesses %}
-  <p>{{ business['business_name'] }}</p>
-{% endfor %}
+<p>Followed Businesses:</p>
+<ul>
+    {% for business in businesses %}
+    <li><a class="link" href="{{ url_for('getProfile', account_id=business.account_id) }}">{{ business.business_name }}</a></li>
+    {% endfor %}
+  </ul>
 
 {% endblock %}
