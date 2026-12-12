@@ -82,8 +82,9 @@
             </form>
 
             <form method="POST" action="{{ url_for('comment_post', post_id=posting.post_id) }}">
+                <label for="comment-{{ posting.post_id }}">Comment:</label>
+                <input type="text" id="comment-{{ posting.post_id }}" name="comment" placeholder="Write a comment" required>
                 <button type="submit">Comment</button>
-                <input type="text" name="comment" placeholder="Write a comment" required>
             </form>
 
             <form method="POST" action="{{ url_for('delete_comment', post_id=posting.post_id) }}">
@@ -91,7 +92,7 @@
             </form>
 
             {% for c in posting.comments %}
-                <p><strong>{{ c.uid }}:</strong> {{ c.comment }}</p>
+                <p><strong>{{ c.username or c.uid }}:</strong> {{ c.comment }}</p>
             {% endfor %}
         </div>
     {% endfor %}
