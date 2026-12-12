@@ -92,7 +92,12 @@
             </form>
 
             {% for c in posting.comments %}
+            <div class="comment-item">
                 <p><strong>{{ c.username or c.uid }}:</strong> {{ c.comment }}</p>
+                {% if c.reply %}
+                <p><strong>Business Reply:</strong> {{ c.reply }}</p>
+                {% endif %}
+            </div>
             {% endfor %}
         </div>
     {% endfor %}

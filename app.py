@@ -314,11 +314,13 @@ def customer_dashboard():
                     slots_by_post.setdefault(slot['post_id'], []).append(slot)
             for post in postings:
                 post['time_slots'] = slots_by_post.get(post['post_id'], [])
+
+            # Fetch comments and business replies for each posting
             post_ids = [p['post_id'] for p in postings]
             comments_by_post = {}
             if post_ids:
                 placeholders = ', '.join(['%s'] * len(post_ids))
-                curs.execute(f'''select c.post_id, c.uid, c.comment, a.username
+                curs.execute(f'''select c.post_id, c.uid, c.comment, c.reply, a.username
                 from comments c
                 left join account a on c.uid = a.account_id
                 where c.post_id in ({placeholders})''', tuple(post_ids))
@@ -326,6 +328,7 @@ def customer_dashboard():
                     comments_by_post.setdefault(comment['post_id'], []).append(comment)
             for post in postings:
                 post['comments'] = comments_by_post.get(post['post_id'], [])
+            
     return render_template('customer-dash.html', page_title='Customer Dashboard',
                            customer=customer, bookings=bookings, inquiries=inquiries, following=following, businesses=businesses, postings=postings)
 
