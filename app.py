@@ -276,61 +276,23 @@ def customer_dashboard():
     if account_id is None:
         flash('Please log in first')
         return redirect(url_for('login'))
+        
     with dbi.connect() as conn:
         customer = customer_db.get_customer(conn, account_id)
         bookings = customer_db.get_bookings_with_business(conn, account_id, None)
         inquiries = customer_db.get_inquiries_with_business(conn, account_id, None)
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('''select * from following where cid = %s''', (account_id,))
-            following = curs.fetchall()
+        businesses = customer_db.get_followed_businesses(conn, account_id)
+        postings = customer_db.get_followed_postings(conn, account_id, limit=50)
 
-            curs.execute('''select * from business where account_id in (select bid from following where cid = %s)''', (account_id,))
-            businesses = curs.fetchall()
+        for post in postings:
+            if post['post_type'] == 'scheduling':
+                post['time_slots'] = posting_db.get_time_slots(conn, post['post_id'])
+            else:
+                post['time_slots'] = []
+            post['comments'] = posting_db.get_comments(conn, post['post_id'])
 
-            curs.execute('''select p.post_id, p.account_id, p.post_type, p.image_link, p.created_at,
-            p.title, p.description, p.price, 
-            b.business_name as business_name,
-            count(l.post_id) as like_count
-            from posting p
-            inner join following f on p.account_id = f.bid
-            inner join business b on p.account_id = b.account_id
-            left join likes l on p.post_id = l.post_id
-            where f.cid = %s
-            group by p.post_id, b.business_name
-            order by p.created_at desc, p.post_id desc
-            limit 20''', (account_id,))
-            postings = curs.fetchall()
-
-            # Fetch time slots for each posting
-            scheduling_ids = [p['post_id'] for p in postings if p['post_type'] == 'scheduling']
-            slots_by_post = {}
-            if scheduling_ids:
-                placeholders = ', '.join(['%s'] * len(scheduling_ids))
-                curs.execute(f'''select slot_id,post_id, start_time, end_time, customer_id
-                from time_slot
-                where post_id in ({placeholders})
-                order by start_time asc''', tuple(scheduling_ids))
-                for slot in curs.fetchall():
-                    slots_by_post.setdefault(slot['post_id'], []).append(slot)
-            for post in postings:
-                post['time_slots'] = slots_by_post.get(post['post_id'], [])
-
-            # Fetch comments and business replies for each posting
-            post_ids = [p['post_id'] for p in postings]
-            comments_by_post = {}
-            if post_ids:
-                placeholders = ', '.join(['%s'] * len(post_ids))
-                curs.execute(f'''select c.post_id, c.uid, c.comment, c.reply, a.username
-                from comments c
-                left join account a on c.uid = a.account_id
-                where c.post_id in ({placeholders})''', tuple(post_ids))
-                for comment in curs.fetchall():
-                    comments_by_post.setdefault(comment['post_id'], []).append(comment)
-            for post in postings:
-                post['comments'] = comments_by_post.get(post['post_id'], [])
-            
     return render_template('customer-dash.html', page_title='Customer Dashboard',
-                           customer=customer, bookings=bookings, inquiries=inquiries, following=following, businesses=businesses, postings=postings)
+                           customer=customer, bookings=bookings, inquiries=inquiries, businesses=businesses, postings=postings)
 
 @app.route('/post/<int:post_id>')
 def show_post(post_id):
@@ -392,99 +354,146 @@ def post_image(post_id):
 
 @app.route('/search/')
 def search():
-    bname = request.args.get('search-bname')
-
-    # If the user has not submitted a search, show the search form
+    bname = request.args.get('search-bname', '').strip()
     if not bname:
-        return render_template('search.html', page_title="Search")   
-
-    with dbi.connect() as conn:     
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('''select business_name, account_id from business where business_name like %s''', ('%' + bname + '%'))
-            businesses = curs.fetchall()
-            #If there is no business with that in it's name, then flash a message and redirect user to their dashboard.
-            if not businesses:
-                flash(f'There is no business with {bname} in the name')
-                return render_template('search.html', page_title='Search')
-            return render_template('search.html', page_title = "Search", businesses=businesses)
+        flash('Please enter a business name to search for')
+        return render_template('search.html')
+    with dbi.connect() as conn:
+        businesses = customer_db.search_businesses(conn, bname)
+    if not businesses:
+        flash('No businesses found matching your search')
+    return render_template('search.html', businesses=businesses, query=bname)
 
 @app.route('/getProfile/<account_id>')
 def getProfile(account_id):
     account_type = session.get('account_type')
     with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('''select contact_info, description, business_name from business where account_id = %s''', (account_id,))
-            business = curs.fetchone()
-            followers = posting_db.count_followers(conn, account_id)
-            try:
-                contact_info = business['contact_info']
-            except:
-                contact_info = "None"
-            try:
-                description = business['description']
-            except:
-                description = "None"
-            try:
-                business_name = business['business_name']
-            except:
-                business_name = "None"
-            return render_template('business-profile.html', page_title=account_id, account_id=account_id, contact_info=contact_info, description=description, business_name=business_name, account_type=account_type, followers=followers)
+        business = customer_db.get_business_profile(conn, account_id)
+        followers = posting_db.count_followers(conn, account_id)
+    contact_info = business['contact_info'] if business else None
+    description = business['description'] if business else None
+    business_name = business['business_name'] if business else None
+    return render_template('business-profile.html', account_id=account_id, account_type=account_type, business_name=business_name, contact_info=contact_info, description=description, followers=followers)
 
 @app.route('/follow/<account_id>', methods=['POST'])
 def follow_business(account_id):
-    # Implementation for following a business
     customer_id = session.get('account_id')
-    business_id = request.form.get('business_id')
+    if customer_id is None:
+        flash('You must be logged in to follow a business')
+        return redirect(url_for('index'))
     with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            try:
-                curs.execute('''insert into following (cid, bid) values (%s, %s)''', (customer_id, business_id))
-                flash('You are now following this business.')
-            except IntegrityError:
-                flash('You are already following this business.')
-            conn.commit()
+        added = customer_db.follow_business(conn, customer_id, account_id)
+    if added:
+        flash('Business followed')
+    else:
+        flash('Business already followed')
     return redirect(url_for('getProfile', account_id=account_id))
 
 @app.route('/unfollow/<account_id>', methods=['POST'])
 def unfollow_business(account_id):
-    # Implementation for unfollowing a business
     customer_id = session.get('account_id')
-    business_id = request.form.get('business_id')
+    if customer_id is None:
+        flash('You must be logged in to unfollow a business')
+        return redirect(url_for('index'))
     with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('''delete from following where cid = %s and bid = %s''', (customer_id, business_id))
-            flash('You have unfollowed this business.')
-            conn.commit()
+        unfollowed = customer_db.unfollow_business(conn, customer_id, account_id)
+    if unfollowed:
+        flash('Business unfollowed')
+    else:
+        flash('Business not followed')
     return redirect(url_for('getProfile', account_id=account_id))
 
 @app.route('/followed-businesses/')
 def followed_businesses():
+    """Show the list of businesses the logged-in customer follows."""
     customer_id = session.get('account_id')
+    if customer_id is None:
+        flash('You must be logged in to view followed businesses')
+        return redirect(url_for('index'))
+
     with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('''select b.business_name, b.account_id from business b join following f on b.account_id = f.bid where f.cid = %s''', (customer_id,))
-            businesses = curs.fetchall()
+        businesses = customer_db.get_followed_businesses(conn, customer_id)
     return render_template('followed-businesses.html', page_title='Followed Businesses', businesses=businesses)
 
 @app.route('/like/<post_id>', methods=['POST'])
 def like_post(post_id):
-    return posting_db.like_post(post_id)
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('You must be logged in to like a post')
+        return redirect(url_for('index'))
+
+    with dbi.connect() as conn:
+        liked = posting_db.toggle_like(conn, post_id, account_id)
+    if liked:
+        flash('Post liked')
+    else:
+        flash('Post unliked')
+    return redirect(url_for('customer_dashboard'))
 
 @app.route('/comment/<post_id>', methods=['POST'])
 def comment_post(post_id):
-    return posting_db.comment_post(post_id)
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('You must be logged in to comment')
+        return redirect(url_for('index'))
+    
+    comment = (request.form.get('comment', '')).strip()
+    if not comment:
+        flash('Comment cannot be empty')
+        return redirect(url_for('customer_dashboard'))
+    
+    with dbi.connect() as conn:
+        added = posting_db.add_comment(conn, post_id, account_id, comment)
+    if added:
+        flash('Comment added')
+    else:
+        flash('Failed to add comment')
+    return redirect(url_for('customer_dashboard'))
 
 @app.route('/delete-comment/<post_id>', methods=['POST'])
 def delete_comment(post_id):
-    return posting_db.delete_comment(post_id)
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('You must be logged in to delete a comment')
+        return redirect(url_for('index'))
+    
+    with dbi.connect() as conn:
+        deleted = posting_db.delete_comment(conn, post_id, account_id)
+    if deleted:
+        flash('Comment deleted')
+    else:
+        flash('Failed to delete comment')
+    return redirect(url_for('customer_dashboard'))
 
 @app.route('/book-slot/<int:slot_id>', methods=['POST'])
 def book_slot(slot_id):
-    return posting_db.book_slot(slot_id)
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('You must be logged in to book a slot')
+        return redirect(url_for('index'))
+
+    with dbi.connect() as conn:
+        booked = posting_db.book_slot(conn, slot_id, account_id)
+    if booked:
+        flash('Slot booked')
+    else:
+        flash('Failed to book slot')
+    return redirect(url_for('customer_dashboard'))
 
 @app.route('/unbook-slot/<int:slot_id>', methods=['POST'])
 def unbook_slot(slot_id):
-    return posting_db.unbook_slot(slot_id)
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('You must be logged in to unbook a slot')
+        return redirect(url_for('index'))
+
+    with dbi.connect() as conn:
+        unbooked = posting_db.unbook_slot(conn, slot_id, account_id)
+    if unbooked:
+        flash('Slot unbooked')
+    else:
+        flash('Failed to unbook slot')
+    return redirect(url_for('customer_dashboard'))
 
 if __name__ == '__main__':
     import sys, os

@@ -1,7 +1,6 @@
 """Database helpers for business postings (items and scheduling)"""
 
 import cs304dbi as dbi
-from flask import (session, flash, redirect, url_for, request)
 
 
 def is_business(conn, account_id):
@@ -126,91 +125,52 @@ def get_time_slots(conn, post_id):
                      [post_id])
         return curs.fetchall()
 
-def like_post(post_id):
-    uid = session.get('account_id')
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('''select * from likes where post_id = %s and uid = %s limit 1''', (post_id, uid))
-            existing = curs.fetchone()
-            if existing:
-                curs.execute('''delete from likes where post_id = %s and uid = %s''', (post_id, uid))
-                flash('Like removed.')
-            else:
-                curs.execute('''insert into likes (post_id, uid) values (%s, %s)''', (post_id, uid))
-                flash('Like added.')
+def toggle_like(conn, post_id, uid):
+    """Toggle the like status of a customer for a specific post."""
+    with dbi.dict_cursor(conn) as curs:
+        curs.execute('''select * from likes where post_id = %s and uid = %s limit 1''', (post_id, uid))
+        existing = curs.fetchone()
+        if existing:
+            curs.execute('''delete from likes where post_id = %s and uid = %s''', (post_id, uid))
             conn.commit()
-    return redirect(url_for('customer_dashboard', account_id=uid, ))
-
-def comment_post(post_id):
-    uid = session.get('account_id')
-    if uid is None:
-        flash('Please log in to comment.')
-        return redirect(url_for('login'))
-
-    comment = (request.form.get('comment') or '').strip()
-    if not comment:
-        flash('Please enter a comment.')
-        return redirect(url_for('customer_dashboard', account_id=uid))
-
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            try:
-                curs.execute('''insert into comments (post_id, uid, comment) values (%s, %s, %s)''', (post_id, uid, comment))
-                flash('Comment added.')
-            except IntegrityError:
-                flash('You have already commented on this post.')
+            return False
+        else:
+            curs.execute('''insert into likes (post_id, uid) values (%s, %s)''', (post_id, uid))
             conn.commit()
-    return redirect(url_for('customer_dashboard', account_id=uid))
+            return True
 
-def delete_comment(post_id):
-    uid = session.get('account_id')
-    if uid is None:
-        flash('Please log in to delete comments.')
-        return redirect(url_for('login'))
-
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('''delete from comments where post_id = %s and uid = %s''', (post_id, uid))
+def add_comment(conn, post_id, uid, comment):
+    """Add a comment to a post. Returns True if successful, False otherwise."""
+    with dbi.dict_cursor(conn) as curs:
+        try:
+            curs.execute('''insert into comments (post_id, uid, comment) values (%s, %s, %s)''', (post_id, uid, comment))
             conn.commit()
-            
-    flash('Comment deleted.')
-    return redirect(url_for('customer_dashboard', account_id=uid))
+            return True
+        except IntegrityError:
+            conn.rollback()
+            return False
 
-def book_slot(slot_id):
-    account_id = session.get('account_id')
-    if account_id is None:
-        flash('Please log in to book slots.')
-        return redirect(url_for('login'))
+def delete_comment(conn, post_id, uid):
+    """Delete a comment from a post. Returns True if successful, False otherwise."""
+    with dbi.dict_cursor(conn) as curs:
+        rows = curs.execute('''delete from comments where post_id = %s and uid = %s''', (post_id, uid))
+        conn.commit()
+    return rows > 0
 
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            rows = curs.execute('''update time_slot 
-            set customer_id = %s 
-            where slot_id = %s and customer_id is null''', (account_id, slot_id))
-            conn.commit()
-    if rows == 0:
-        flash('Slot is already booked or does not exist.')
-    else:
-        flash('Time slot booked successfully.')
+def book_slot(conn, slot_id, customer_id):
+    """Book a time slot for a customer. Returns True if successful, False otherwise."""
+    with dbi.dict_cursor(conn) as curs:
+        rows = curs.execute('''update time_slot 
+        set customer_id = %s 
+        where slot_id = %s and customer_id is null''', (customer_id, slot_id))
+        conn.commit()
+    return rows > 0
 
-    return redirect(url_for('customer_dashboard', account_id=account_id))
-
-def unbook_slot(slot_id):
+def unbook_slot(conn, slot_id, customer_id):
     """Cancel a booking for a time slot. Only the customer who booked it can unbook it."""
-    account_id = session.get('account_id')
-    if account_id is None:
-        flash('Please log in to unbook slots.')
-        return redirect(url_for('login'))
-
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            rows = curs.execute('''update time_slot 
-            set customer_id = NULL 
-            where slot_id = %s and customer_id = %s''', (slot_id, account_id))
-            conn.commit()
-    if rows == 0:
-        flash('You have not booked this slot or it does not exist.')
-    else:
-        flash('Time slot unbooked successfully.')
-
-    return redirect(url_for('customer_dashboard', account_id=account_id))
+    with dbi.dict_cursor(conn) as curs:
+        rows = curs.execute('''update time_slot 
+        set customer_id = NULL 
+        where slot_id = %s and customer_id = %s''', (slot_id, customer_id))
+        conn.commit()
+    return rows > 0
