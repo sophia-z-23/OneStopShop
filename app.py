@@ -400,7 +400,6 @@ def search():
 
     with dbi.connect() as conn:     
         with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
             curs.execute('''select business_name, account_id from business where business_name like %s''', ('%' + bname + '%'))
             businesses = curs.fetchall()
             #If there is no business with that in it's name, then flash a message and redirect user to their dashboard.
@@ -414,7 +413,6 @@ def getProfile(account_id):
     account_type = session.get('account_type')
     with dbi.connect() as conn:
         with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
             curs.execute('''select contact_info, description, business_name from business where account_id = %s''', (account_id,))
             business = curs.fetchone()
             followers = posting_db.count_followers(conn, account_id)
@@ -439,7 +437,6 @@ def follow_business(account_id):
     business_id = request.form.get('business_id')
     with dbi.connect() as conn:
         with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
             try:
                 curs.execute('''insert into following (cid, bid) values (%s, %s)''', (customer_id, business_id))
                 flash('You are now following this business.')
@@ -455,7 +452,6 @@ def unfollow_business(account_id):
     business_id = request.form.get('business_id')
     with dbi.connect() as conn:
         with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
             curs.execute('''delete from following where cid = %s and bid = %s''', (customer_id, business_id))
             flash('You have unfollowed this business.')
             conn.commit()
@@ -466,109 +462,29 @@ def followed_businesses():
     customer_id = session.get('account_id')
     with dbi.connect() as conn:
         with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
             curs.execute('''select b.business_name, b.account_id from business b join following f on b.account_id = f.bid where f.cid = %s''', (customer_id,))
             businesses = curs.fetchall()
     return render_template('followed-businesses.html', page_title='Followed Businesses', businesses=businesses)
 
 @app.route('/like/<post_id>', methods=['POST'])
 def like_post(post_id):
-    uid = session.get('account_id')
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
-            curs.execute('''select * from likes where post_id = %s and uid = %s limit 1''', (post_id, uid))
-            existing = curs.fetchone()
-            if existing:
-                curs.execute('''delete from likes where post_id = %s and uid = %s''', (post_id, uid))
-                flash('Like removed.')
-            else:
-                curs.execute('''insert into likes (post_id, uid) values (%s, %s)''', (post_id, uid))
-                flash('Like added.')
-            conn.commit()
-    return redirect(url_for('customer_dashboard', account_id=uid, ))
+    return posting_db.like_post(post_id)
 
 @app.route('/comment/<post_id>', methods=['POST'])
 def comment_post(post_id):
-    uid = session.get('account_id')
-    if uid is None:
-        flash('Please log in to comment.')
-        return redirect(url_for('login'))
-
-    comment = (request.form.get('comment') or '').strip()
-    if not comment:
-        flash('Please enter a comment.')
-        return redirect(url_for('customer_dashboard', account_id=uid))
-
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
-            try:
-                curs.execute('''insert into comments (post_id, uid, comment) values (%s, %s, %s)''', (post_id, uid, comment))
-                flash('Comment added.')
-            except IntegrityError:
-                flash('You have already commented on this post.')
-            conn.commit()
-    return redirect(url_for('customer_dashboard', account_id=uid))
+    return posting_db.comment_post(post_id)
 
 @app.route('/delete-comment/<post_id>', methods=['POST'])
 def delete_comment(post_id):
-    uid = session.get('account_id')
-    if uid is None:
-        flash('Please log in to delete comments.')
-        return redirect(url_for('login'))
-
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
-            curs.execute('''delete from comments where post_id = %s and uid = %s''', (post_id, uid))
-            conn.commit()
-            
-    flash('Comment deleted.')
-    return redirect(url_for('customer_dashboard', account_id=uid))
+    return posting_db.delete_comment(post_id)
 
 @app.route('/book-slot/<int:slot_id>', methods=['POST'])
 def book_slot(slot_id):
-    account_id = session.get('account_id')
-    if account_id is None:
-        flash('Please log in to book slots.')
-        return redirect(url_for('login'))
-
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
-            rows = curs.execute('''update time_slot 
-            set customer_id = %s 
-            where slot_id = %s''', (account_id, slot_id))
-            conn.commit()
-    if rows == 0:
-        flash('Slot is already booked or does not exist.')
-    else:
-        flash('Time slot booked successfully.')
-
-    return redirect(url_for('customer_dashboard', account_id=account_id))
+    return posting_db.book_slot(slot_id)
 
 @app.route('/unbook-slot/<int:slot_id>', methods=['POST'])
 def unbook_slot(slot_id):
-    """Cancel a booking for a time slot. Only the customer who booked it can unbook it."""
-    account_id = session.get('account_id')
-    if account_id is None:
-        flash('Please log in to unbook slots.')
-        return redirect(url_for('login'))
-
-    with dbi.connect() as conn:
-        with dbi.dict_cursor(conn) as curs:
-            curs.execute('use szab304_db')
-            rows = curs.execute('''update time_slot 
-            set customer_id = NULL 
-            where slot_id = %s and customer_id = %s''', (slot_id, account_id))
-            conn.commit()
-    if rows == 0:
-        flash('You have not booked this slot or it does not exist.')
-    else:
-        flash('Time slot unbooked successfully.')
-
-    return redirect(url_for('customer_dashboard', account_id=account_id))
+    return posting_db.unbook_slot(slot_id)
 
 if __name__ == '__main__':
     import sys, os
