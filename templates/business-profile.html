@@ -1,27 +1,25 @@
 {% extends "base.html" %}
 
 {% block main_content %}
-<nav>
-  <ul>
-    <li><a href="{{url_for('index')}}">Dashboard</a></li>
-  </ul>
-</nav>
+<section class="post-item">
+  <h2>{{ business_name }}</h2>
+  <p><strong>Email:</strong> {{ contact_info or 'None provided' }}</p>
+  <p><strong>About:</strong> {{ description  or 'No description provided' }}</p>
+  <p><strong>Followers:</strong> {{ followers }}</p>
 
-<p>{{ business_name }}</p>
-<p>Email: {{ contact_info }}</p>
-<p>About: {{ description }}</p>
-<p>Followers: {{ followers }}</p>
-
-{% if account_type == 'customer' %}
-  <form action="{{ url_for('follow_business', account_id=account_id) }}" method="POST">
-    <input type="hidden" name="business_id" value="{{ account_id }}">
-    <button type="submit">Follow</button>
-  </form>
-  
-  <form action="{{ url_for('unfollow_business', account_id=account_id) }}" method="POST">
-    <input type="hidden" name="business_id" value="{{ account_id }}">
-    <button type="submit">Unfollow</button>
-  </form>
-{% endif %}
+  {% if account_type == 'customer' %}
+  <div class="profile-actions">
+    <form action="{{ url_for('follow_business', account_id=account_id) }}" method="POST">
+      <input type="hidden" name="business_id" value="{{ account_id }}">
+      <button type="submit">Follow</button>
+    </form>
+    
+    <form action="{{ url_for('unfollow_business', account_id=account_id) }}" method="POST">
+      <input type="hidden" name="business_id" value="{{ account_id }}">
+      <button type="submit">Unfollow</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
 
 {% endblock %}

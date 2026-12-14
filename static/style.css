@@ -233,3 +233,34 @@ form button[type="submit"]:hover, form button[type="submit"]:focus {
     width: 100%;
     max-width: 750px;
 }
+
+.profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.profile-actions form {
+    margin: 0;
+}
+
+.profile-actions button[type="submit"] {
+    margin: 0;
+}
+
+/* Search input  and button row */
+.search-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.search-form input[type="text"] {
+    flex: 1 1 220px;
+}
+
+.search-form button[type="submit"] {
+    margin: 0;
+}

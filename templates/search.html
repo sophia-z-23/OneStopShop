@@ -1,26 +1,25 @@
 {% extends "base.html" %}
 
 {% block main_content %}
-<nav>
-  <ul>
-    <li><a href="{{url_for('index')}}">Dashboard</a></li>
-  </ul>
-</nav>
-
-<form action="{{ url_for('search') }}" method="GET">
+<section class="post-item">
+  <h2>Search Businesses</h2>
+  <form action="{{ url_for('search') }}" method="GET">
     <input type="text" name="search-bname" placeholder="Enter business name">
     <button type="submit">Search</button>
-</form>
+  </form>
+  </section>
+
 
 {% if businesses %}
+  <section class="post-item">
   <h2>Search Results</h2>
-  <p>These are your search results.</p>
+  <p>Click a business below to view its profile.</p>
 
   <ul>
     {% for business in businesses %}
-    <li><a class="link" href="{{ url_for('getProfile', account_id=business.account_id) }}">{{ business.business_name }}</a></li>
+      <li><a class="link" href="{{ url_for('getProfile', account_id=business.account_id) }}">{{ business.business_name }}</a></li>
     {% endfor %}
   </ul>
+  </section>
 {% endif %}
-
 {% endblock %}
