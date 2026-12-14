@@ -3,11 +3,13 @@
 {% block main_content %}
 <h1>Dashboard</h1>
 
-<p>Welcome to One Stop Shop {{ customer['username'] }}. This is your dashboard.</p>
+<section class="dashboard-card">
+    <p>Welcome to One Stop Shop {{ customer['username'] }}. This is your dashboard.</p>
 
-<p>You are following {{ following|length }} businesses.</p>
+    <p>You are following {{ following|length }} businesses.</p>
 
-<a href="{{ url_for('followed_businesses') }}">View Followed Businesses</a>
+    <a href="{{ url_for('followed_businesses') }}">View Followed Businesses</a>
+</section>
 
 <h2>Recent Postings from Followed Businesses</h2>
 {% if postings %}

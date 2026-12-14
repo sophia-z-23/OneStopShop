@@ -3,12 +3,12 @@ HTML {
     --color-header: #0073e6;  /* for H1-H6 and nav buttons. */
     --color-focus: #5ba300;   /* for focussed elements and mouseover on nav */
     --color-alert: #b51963;   /* for flashed messages and such. */
-    --color-nav-fg: #ffffff; /* foreground color of nav text. */
-    --color-surface: #fdfbff; /*Soft off-white page background. */
-    --color-card: #ffffff; /* background color of cards. */
+    --color-nav-fg: #f9f3f3; /* foreground color of nav text. */
+    --color-surface: #ddc9f2; /* Soft purple page background. */
+    --color-card: #f9f3f3; /* background color of cards. */
     --color-border-soft: #d9e2ec; /* Gentle border tint. */
     --color-reply-bg: #f4f9ee; /* Soft tint matching --color-focus */
-    --font-family: Verdana, sans-serif;
+    --font-family: Lora, sans-serif;
 
     font-family: var(--font-family);
     background-color: var(--color-surface);
@@ -16,9 +16,29 @@ HTML {
     line-height: 1.5;
 }
 
-body{
-    margin: 0;
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0 auto;
     padding: 1.25rem;
+    max-width: 960px; /* Keeps content centered and readable on the page */
+    width: 100%;
+}
+
+body > h1,
+body > h2,
+main > h1,
+main > h2 {
+    text-align: center;
+}
+
+body > form,
+main > form {
+    width: 100%;
+    max-width: 750px;
+    margin: 0 auto 1.5rem auto;
 }
 
 /* For flashed messages; make them stand out using reddish and italics */
@@ -29,7 +49,8 @@ body{
     border: 1.5px solid #f3b8d2;
     border-radius: 12px;
     padding: 0.65rem 1rem;
-    margin: 0.75rem 0 1.25rem;
+    margin: 0.75rem auto 11.25rem auto; /* Centers the alert box */
+    max-width: 750px; /* Keeps the alert box centered and readable */
     font-style: italic;
     font-weight: 600;
 }
@@ -54,7 +75,7 @@ nav > ul {
     display: flex;
     flex-direction: row;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.75rem;
     align-items: center;
 }
 
@@ -65,8 +86,8 @@ nav ul {
 }
 
 nav > ul > li {
-    flex: 0 0 auto;
-    width: 15em; 
+    flex: 1 1 12em; /* Allow nav items to grow and shrink */
+    max-width: 100%;
 }
 
 nav button, nav a {
@@ -100,6 +121,13 @@ nav ul ul button, nav ul ul a {
     text-align: left;
 }
 
+nav ul ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.5rem; /* Separates submenus from the parent menu */
+}
+
 /* Keep right-aligned nav item pinned on wider screens */
 nav li.right {
     margin-left: auto;
@@ -119,6 +147,8 @@ input[type="text"],
 input[type="email"],
 input[type="password"],
 textarea, select {
+    width: 100%;
+    max-width: 750px;
     font-family: var(--font-family);
     font-size: 0.95rem;
     padding: 0.5rem 0.75rem;
@@ -146,6 +176,7 @@ form button[type="submit"] {
     color: var(--color-nav-fg);
     cursor: pointer;
     transition: background-color 0.18s ease, transform 0.15s ease;
+    margin: 0.35rem 0.35rem 0.35rem 0; /* Adds spacing around the submit button */
 }
 
 form button[type="submit"]:hover, form button[type="submit"]:focus {
@@ -163,6 +194,8 @@ form button[type="submit"]:hover, form button[type="submit"]:focus {
     padding: 0.65rem 0.9rem;
     margin-top: 0.6rem;
     box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+    width: 100%;
+    max-width: 650px;
 }
 
 .own-comment {
@@ -176,4 +209,27 @@ form button[type="submit"]:hover, form button[type="submit"]:focus {
     padding: 0.5rem 0.75rem;
     margin: 0.4rem 0 0 1rem;
     font-size: 0.92rem;
+}
+
+.post-item {
+    background-color: var(--color-card);
+    border: 1.5px solid var(--color-border-soft);
+    border-radius: 16px;
+    padding: 1.25rem 1.5rem;
+    margin: 0 auto 1.5rem auto; /* Centers the post item horizontally */
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    width: 100%;
+    max-width: 750px;
+}
+
+.dashboard-card {
+    background-color: var(--color-card);
+    border: 1.5px solid var(--color-border-soft);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin: 1.5rem auto;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    width: 100%;
+    max-width: 750px;
 }
