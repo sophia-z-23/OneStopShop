@@ -1,31 +1,6 @@
 {% extends "base.html" %}
 
 {% block main_content %}
-<section class="post-item">
-  <h2>Search Businesses</h2>
-  <form action="{{ url_for('search') }}" method="GET">
-    <input type="text" name="search-bname" placeholder="Enter business name">
-    <button type="submit">Search</button>
-  </form>
-</section>
-
-<section class="post-item">
-  <h2>Search Business Tags</h2>
-  <form action="{{ url_for('search_business_tags') }}" method="GET">
-    <input type="text" name="search-business-tag" placeholder="Enter tag to search for">
-    <button type="submit">Search</button>
-  </form>
-</section>
-
-<section class="post-item">
-  <h2>Search Post Tags</h2>
-  <form action="{{ url_for('search_post_tags') }}" method="GET">
-    <input type="text" name="search-post-tag" placeholder="Enter tag to search for">
-    <button type="submit">Search</button>
-  </form>
-</section>
-
-
 {% if businesses %}
   <section class="post-item">
   <h2>Search Results (Businesses):</h2>
@@ -51,4 +26,28 @@
   </ul>
   </section>
 {% endif %}
+
+<section class="post-item">
+  <h2>Search Businesses</h2>
+  <form action="{{ url_for('search') }}" method="GET">
+    <input type="text" name="search-bname" placeholder="Enter business name">
+    <button type="submit">Search</button>
+  </form>
+</section>
+
+<section class="post-item">
+  <h2>Search Business Tags</h2>
+  <form action="{{ url_for('search_business_tags') }}" method="GET">
+    <input type="text" name="search-business-tag" placeholder="Enter tag to search for">
+    <button type="submit">Search</button>
+  </form>
+</section>
+
+<section class="post-item">
+  <h2>Search Post Tags</h2>
+  <form action="{{ url_for('search_post_tags') }}" method="GET">
+    <input type="text" name="search-post-tag" placeholder="Enter tag to search for">
+    <button type="submit">Search</button>
+  </form>
+</section>
 {% endblock %}
