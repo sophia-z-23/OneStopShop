@@ -452,10 +452,34 @@ def search():
         flash('Please enter a business name to search for')
         return render_template('search.html')
     with dbi.connect() as conn:
-        businesses = customer_db.search_businesses(conn, bname)
+        businesses = customer_db.search_business_name(conn, bname)
     if not businesses:
         flash('No businesses found matching your search')
     return render_template('search.html', businesses=businesses, query=bname)
+
+@app.route('/search-business-tags/')
+def search_business_tags():
+    tag_query = request.args.get('search-business-tag', '').strip()
+    if not tag_query:
+        flash('Please enter a tag to search for')
+        return render_template('search.html')
+    with dbi.connect() as conn:
+        businesses = customer_db.search_business_tags(conn, tag_query)
+    if not businesses:
+        flash('No businesses found matching your search')
+    return render_template('search.html', businesses=businesses, query=tag_query)
+
+@app.route('/search-post-tags/')
+def search_post_tags():
+    tag_query = request.args.get('search-post-tag', '').strip()
+    if not tag_query:
+        flash('Please enter a tag to search for')
+        return render_template('search.html')
+    with dbi.connect() as conn:
+        postings = customer_db.search_post_tags(conn, tag_query)
+    if not postings:
+        flash('No postings found matching your search')
+    return render_template('search.html', postings=postings, query=tag_query)
 
 @app.route('/getProfile/<account_id>')
 def getProfile(account_id):

@@ -47,10 +47,33 @@ def get_inquiries_with_business(conn, customer_id, business_id):
                      [customer_id, business_id])
         return curs.fetchall()
   
-def search_businesses(conn, query):
+def search_business_name(conn, query):
   """Return a list of businesses whose business_name matches query"""
   with dbi.dict_cursor(conn) as curs:
         curs.execute('''select business_name, account_id from business where business_name like %s''', ('%' + query + '%',))
+        return curs.fetchall()
+
+def search_business_tags(conn, query):
+  """Return a list of businesses whose tags match query"""
+  with dbi.dict_cursor(conn) as curs:
+        curs.execute('''select distinct business.business_name, business.account_id
+                        from business
+                        join business_tag on business.account_id = business_tag.bid
+                        join tag on business_tag.tag_id = tag.tag_id
+                        where tag.name like %s''', ('%' + query + '%',))
+        return curs.fetchall()
+
+def search_post_tags(conn, query):
+  """Return a list of postings whose tags match query"""
+  with dbi.dict_cursor(conn) as curs:
+        curs.execute('''select posting.post_id, posting.title, posting.account_id, posting.post_type, posting.price, posting.image_link, posting.created_at,
+                               business.business_name
+                        from posting
+                        join business on posting.account_id = business.account_id
+                        join post_tag on posting.post_id = post_tag.post_id
+                        join tag on post_tag.tag_id = tag.tag_id
+                        where tag.name like %s
+                        order by posting.created_at desc''', ('%' + query + '%',))
         return curs.fetchall()
   
 def get_business_profile(conn, account_id):

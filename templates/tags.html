@@ -1,8 +1,8 @@
 {# Tag list for a business or a posting. Expects: tags, can_edit, tag_url.
    static/tags.js adds and removes tags with Ajax#}
-<div class="tag-box" data-url="{{ tag_url }}" data-editable="{{ 'yes' if can_edit else 'no' }}">
+<div class="tag-box {{ card_class or '' }}" data-url="{{ tag_url }}" data-editable="{{ 'yes' if can_edit else 'no' }}">
   {% if not hide_heading %}
-  <h3>Tags</h3>
+  <h4>Tags</h4>
   {% endif %}
   <ul class="tag-list">
     {% for name in tags %}
@@ -16,9 +16,9 @@
     {% endfor %}
   </ul>
   {% if can_edit %}
-  <form class="add-tag-form" method="post" action="{{ tag_url }}">
+  <form class="add-tag-form search-form" method="post" action="{{ tag_url }}">
     <input type="hidden" name="action" value="add">
-    <label>Add a tag <input type="text" name="tag" maxlength="30" required></label>
+    <label class="add-tag-form-label">Add a tag <input type="text" name="tag" maxlength="30" required></label>
     <button type="submit">Add</button>
   </form>
   <p class="tag-msg" role="status"></p>

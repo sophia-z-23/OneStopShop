@@ -7,17 +7,46 @@
     <input type="text" name="search-bname" placeholder="Enter business name">
     <button type="submit">Search</button>
   </form>
-  </section>
+</section>
+
+<section class="post-item">
+  <h2>Search Business Tags</h2>
+  <form action="{{ url_for('search_business_tags') }}" method="GET">
+    <input type="text" name="search-business-tag" placeholder="Enter tag to search for">
+    <button type="submit">Search</button>
+  </form>
+</section>
+
+<section class="post-item">
+  <h2>Search Post Tags</h2>
+  <form action="{{ url_for('search_post_tags') }}" method="GET">
+    <input type="text" name="search-post-tag" placeholder="Enter tag to search for">
+    <button type="submit">Search</button>
+  </form>
+</section>
 
 
 {% if businesses %}
   <section class="post-item">
-  <h2>Search Results</h2>
+  <h2>Search Results (Businesses):</h2>
   <p>Click a business below to view its profile.</p>
 
   <ul>
     {% for business in businesses %}
       <li><a class="link" href="{{ url_for('getProfile', account_id=business.account_id) }}">{{ business.business_name }}</a></li>
+    {% endfor %}
+  </ul>
+  </section>
+{% endif %}
+
+{% if postings %}
+  <section class="post-item">
+  <h2>Search Results (Postings):</h2>
+  <p>Click a posting below to view its details.</p>
+
+  <ul>
+    {% for posting in postings %}
+      <li><a class="link" href="{{ url_for('show_post', post_id=posting.post_id) }}">{{ posting.title }}</a></li>
     {% endfor %}
   </ul>
   </section>

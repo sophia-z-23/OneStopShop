@@ -3,6 +3,7 @@
 {% block main_content %}
 <h1>{{ post.title }}</h1>
 
+<div class="post-item">
 {% if post.image_link %}
 <img src="{{ url_for('post_image', post_id=post.post_id) }}" alt="{{ post.title }}" style="max-width: 300px">
 {% endif %}
@@ -20,6 +21,7 @@
 {% endwith %}
 
 {% if post.post_type == 'scheduling' %}
+<div class="time-slots">
 <h2>Time slots</h2>
 <ul>
   {% for slot in slots %}
@@ -30,14 +32,17 @@
   </li>
   {% endfor %}
 </ul>
+</div>
 {% endif %}
 
 <p>Likes: {{ like_count }}</p>
+</div>
 
 <h2>Comments ({{ comments|length }})</h2>
 {% if comments %}
 <ul>
   {% for c in comments %}
+  <div class="comment-item">
   <li>
     <p><strong>{{ c.username }}:</strong> {{ c.comment }}</p>
     {% if c.reply %}
@@ -55,6 +60,7 @@
     </form>
     {% endif %}
   </li>
+  </div>
   {% endfor %}
 </ul>
 {% else %}

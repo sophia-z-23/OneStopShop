@@ -35,6 +35,10 @@
                 <p><strong>Price:</strong> ${{ posting.price }}</p>
             {% endif %}
 
+            {% with tags=posting.tags, can_edit=false, tag_url='', hide_heading=false %}
+                {% include 'tags.html' %}
+            {% endwith %}
+
             {% if posting.image_link %}
                 <img src="{{ url_for('post_image', post_id=posting.post_id) }}"
                      alt="{{ posting.post_type }} post by {{ posting.business_name }}"
