@@ -19,7 +19,9 @@ import tag_db
 
 # we need a secret_key to use flash() and sessions
 app.secret_key = secrets.token_hex()
-app.config['UPLOADS'] = os.path.join(app.root_path, 'uploads')
+#app.config['UPLOADS'] = os.path.join(app.root_path, 'uploads')
+app.config['UPLOADS'] = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
+os.makedirs(app.config['UPLOADS'], exist_ok=True)  # create the uploads folder if it doesn't exist
 
 # configure DBI
 print(dbi.conf('szab304_db'))
