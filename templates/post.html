@@ -15,6 +15,10 @@
 <p>{{ post.description }}</p>
 {% endif %}
 
+{% with can_edit=is_owner, tag_url=url_for('post_tags', post_id=post.post_id) %}
+  {% include 'tags.html' %}
+{% endwith %}
+
 {% if post.post_type == 'scheduling' %}
 <h2>Time slots</h2>
 <ul>
@@ -57,4 +61,8 @@
 <p>No comments yet.</p>
 {% endif %}
 
+{% endblock %}
+
+{% block end_scripts %}
+<script src="{{ url_for('static', filename='tags.js') }}"></script>
 {% endblock %}

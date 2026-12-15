@@ -7,6 +7,10 @@
   <p><strong>About:</strong> {{ description  or 'No description provided' }}</p>
   <p><strong>Followers:</strong> {{ followers }}</p>
 
+  {% with can_edit=can_edit_tags, tag_url=url_for('business_tags') %}
+    {% include 'tags.html' %}
+  {% endwith %}
+
   {% if account_type == 'customer' %}
   <div class="profile-actions">
     <form action="{{ url_for('follow_business', account_id=account_id) }}" method="POST">
@@ -22,4 +26,8 @@
   {% endif %}
 </section>
 
+{% endblock %}
+
+{% block end_scripts %}
+<script src="{{ url_for('static', filename='tags.js') }}"></script>
 {% endblock %}

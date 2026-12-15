@@ -9,7 +9,7 @@
 
 {% if posts %}
 <table>
-  <tr><th>Image</th><th>Title</th><th>Type</th><th>Price</th><th>Likes</th><th>Comments</th><th>Created</th></tr>
+  <tr><th>Image</th><th>Title</th><th>Type</th><th>Price</th><th>Likes</th><th>Comments</th><th>Tags</th><th>Created</th></tr>
   {% for post in posts %}
   <tr>
     <td>
@@ -22,6 +22,11 @@
     <td>{% if post.price is not none %}${{ '%.2f' | format(post.price) }}{% endif %}</td>
     <td>{{ post.like_count }}</td>
     <td><a href="{{ url_for('show_post', post_id=post.post_id) }}">{{ post.comment_count }}</a></td>
+    <td>
+      {% with tags=post.tags, can_edit=False, tag_url='', hide_heading=True %}
+        {% include 'tags.html' %}
+      {% endwith %}
+    </td>
     <td>{{ post.created_at or '' }}</td>
   </tr>
   {% endfor %}

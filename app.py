@@ -15,6 +15,7 @@ import cs304dbi as dbi
 import posting_db
 import auth_db
 import customer_db
+import tag_db
 
 # we need a secret_key to use flash() and sessions
 app.secret_key = secrets.token_hex()
@@ -176,6 +177,13 @@ def new_post():
             start_time = request.form.get('start_time', '').replace('T', ' ')
             end_time = request.form.get('end_time', '').replace('T', ' ')
             f = request.files.get('pic')   #the image is optional
+            # optional tags separated by commas, e.g. "Vegan, gluten free";
+            # stored lowercase with single spaces, with repeats dropped
+            tag_names = []
+            for part in request.form.get('tags', '').split(','):
+                name = ' '.join(part.split()).lower()
+                if name and name not in tag_names:
+                    tag_names.append(name)
             if post_type not in ('item', 'scheduling'):
                 flash('Choose item or scheduling')
                 return render_template('new_post.html', page_title='New Posting')
@@ -191,6 +199,13 @@ def new_post():
                     return render_template('new_post.html', page_title='New Posting')
                 if start_time >= end_time:
                     flash('End time must be after start time')
+                    return render_template('new_post.html', page_title='New Posting')
+            if len(tag_names) > MAX_TAGS:
+                flash(f'A posting can have at most {MAX_TAGS} tags')
+                return render_template('new_post.html', page_title='New Posting')
+            for name in tag_names:
+                if len(name) > 30:
+                    flash('Tags can be at most 30 characters')
                     return render_template('new_post.html', page_title='New Posting')
             has_image = f is not None and f.filename != ''
             if has_image:
@@ -220,6 +235,8 @@ def new_post():
                     posting_db.set_image(conn, post_id, filename)
                 if post_type == 'scheduling':
                     posting_db.insert_time_slot(conn, post_id, start_time, end_time)
+                for name in tag_names:
+                    tag_db.add_post_tag(conn, post_id, name)
                 conn.commit()
             flash('Upload successful')
             return redirect(url_for('show_post', post_id=post_id))
@@ -240,6 +257,8 @@ def my_postings():
             flash('Only business accounts have postings')
             return redirect(url_for('index'))
         posts = posting_db.get_postings_by_account(conn, account_id)
+        for post in posts:
+            post['tags'] = tag_db.get_post_tags(conn, post['post_id'])
         followers = posting_db.count_followers(conn, account_id)
     return render_template('my_postings.html', page_title='My Postings',
                            posts=posts, followers=followers)
@@ -305,11 +324,12 @@ def show_post(post_id):
         slots = posting_db.get_time_slots(conn, post_id)
         like_count = posting_db.count_likes(conn, post_id)
         comments = posting_db.get_comments(conn, post_id)
+        tags = tag_db.get_post_tags(conn, post_id)
     # only the business that made this posting gets reply forms
     is_owner = session.get('account_id') == post['account_id']
     return render_template('post.html', page_title=post['title'],
                            post=post, slots=slots, like_count=like_count,
-                           comments=comments, is_owner=is_owner)
+                           comments=comments, is_owner=is_owner, tags=tags)
 
 
 @app.route('/reply/<int:post_id>/<int:uid>', methods=['POST'])
@@ -341,6 +361,79 @@ def reply_comment(post_id, uid):
     flash('Reply removed' if remove else 'Reply saved')
     return redirect(url_for('show_post', post_id=post_id))
 
+
+MAX_TAGS = 10   # max tags one business or one posting can have
+
+
+def check_tag(action, tag):
+    """Return an error message for a bad tag request, or None if it's fine"""
+    if action not in ('add', 'remove'):
+        return 'Unknown action'
+    if not tag:
+        return 'Please enter a tag'
+    if len(tag) > 30:
+        return 'Tags can be at most 30 characters'
+    return None
+
+
+@app.route('/tags/business/', methods=['POST'])
+def business_tags():
+    """Ajax: the logged-in business adds or removes one of its own tags.
+    Responds with JSON: {'error': False, 'tags': [...]} or
+    {'error': True, 'message': ...}."""
+    account_id = session.get('account_id')
+    if account_id is None:
+        return jsonify({'error': True, 'message': 'Please log in first'})
+    if session.get('account_type') != 'business':
+        return jsonify({'error': True, 'message': 'Only business accounts can add tags'})
+    action = request.form.get('action')
+    # tags are stored lowercase with single spaces, "Xxxx " = "xxxx"
+    tag = ' '.join(request.form.get('tag', '').split()).lower()
+    error = check_tag(action, tag)
+    if error:
+        return jsonify({'error': True, 'message': error})
+    with dbi.connect() as conn:
+        tags = tag_db.get_business_tags(conn, account_id)
+        if action == 'add':
+            if tag not in tags and len(tags) >= MAX_TAGS:
+                return jsonify({'error': True, 'message': f'You can have at most {MAX_TAGS} tags'})
+            tag_db.add_business_tag(conn, account_id, tag)
+        else:
+            tag_db.remove_business_tag(conn, account_id, tag)
+        conn.commit()
+        tags = tag_db.get_business_tags(conn, account_id)
+    return jsonify({'error': False, 'tags': tags})
+
+
+@app.route('/tags/post/<int:post_id>', methods=['POST'])
+def post_tags(post_id):
+    """Ajax: the business that owns a posting adds or removes one of its
+    tags. Responds with JSON: {'error': False, 'tags': [...]} or
+    {'error': True, 'message': ...}."""
+    account_id = session.get('account_id')
+    if account_id is None:
+        return jsonify({'error': True, 'message': 'Please log in first'})
+    action = request.form.get('action')
+    tag = ' '.join(request.form.get('tag', '').split()).lower()
+    error = check_tag(action, tag)
+    if error:
+        return jsonify({'error': True, 'message': error})
+    with dbi.connect() as conn:
+        post = posting_db.get_posting(conn, post_id)
+        if post is None or post['account_id'] != account_id:
+            return jsonify({'error': True, 'message': 'You can only tag your own postings'})
+        tags = tag_db.get_post_tags(conn, post_id)
+        if action == 'add':
+            if tag not in tags and len(tags) >= MAX_TAGS:
+                return jsonify({'error': True, 'message': f'A posting can have at most {MAX_TAGS} tags'})
+            tag_db.add_post_tag(conn, post_id, tag)
+        else:
+            tag_db.remove_post_tag(conn, post_id, tag)
+        conn.commit()
+        tags = tag_db.get_post_tags(conn, post_id)
+    return jsonify({'error': False, 'tags': tags})
+
+
 @app.route('/post-image/<int:post_id>')
 def post_image(post_id):
     """Send the image file for a posting"""
@@ -370,10 +463,14 @@ def getProfile(account_id):
     with dbi.connect() as conn:
         business = customer_db.get_business_profile(conn, account_id)
         followers = posting_db.count_followers(conn, account_id)
+        tags = tag_db.get_business_tags(conn, account_id)
+    # only the business itself can edit tags
+    can_edit_tags = str(session.get('account_id')) == str(account_id)
     contact_info = business['contact_info'] if business else None
     description = business['description'] if business else None
     business_name = business['business_name'] if business else None
-    return render_template('business-profile.html', account_id=account_id, account_type=account_type, business_name=business_name, contact_info=contact_info, description=description, followers=followers)
+    return render_template('business-profile.html', account_id=account_id, account_type=account_type, business_name=business_name, contact_info=contact_info, description=description, 
+                           followers=followers, tags=tags, can_edit_tags=can_edit_tags)
 
 @app.route('/follow/<account_id>', methods=['POST'])
 def follow_business(account_id):

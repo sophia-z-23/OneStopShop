@@ -264,3 +264,10 @@ form button[type="submit"]:hover, form button[type="submit"]:focus {
 .search-form button[type="submit"] {
     margin: 0;
 }
+
+
+/* Tags (business profile and posting page) */
+.tag-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { background: #eef1f5; border-radius: 12px; padding: 2px 10px; }
+.remove-tag { border: none; background: none; cursor: pointer; padding: 0 2px; }
+.tag-msg { color: #b00020; }
