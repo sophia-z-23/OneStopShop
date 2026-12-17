@@ -71,9 +71,9 @@ def index():
                 post['time_slots'] = []
             post['comments'] = posting_db.get_comments(conn, post['post_id'])
 
-    return render_template('main.html', page_title='Feed',
-                           customer=customer, bookings=bookings, inquiries=inquiries, businesses=businesses, postings=postings)
-
+        return render_template('main.html', page_title='Feed',
+                           customer=customer, bookings=bookings, offers=offers, inquiries=inquiries,
+                           businesses=businesses, postings=postings, filter_mode=filter_mode)
     #return render_template('main.html', page_title='Main Page')
 
 
@@ -694,6 +694,42 @@ def edit_profile():
     return redirect(url_for('getProfile', account_id=account_id))
 
 
+@app.route('/my-account/')
+def my_account():
+    """A customer's own profile, where they can see and edit their email"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers have this page')
+        return redirect(url_for('index'))
+    with dbi.connect() as conn:
+        customer = customer_db.get_customer(conn, account_id)
+    return render_template('my_account.html', page_title=customer['username'],
+                           customer=customer)
+
+
+@app.route('/account/email/', methods=['POST'])
+def edit_customer_email():
+    """A customer changes the email they registered with"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can change their email here')
+        return redirect(url_for('index'))
+    email = request.form.get('email', '').strip()
+    if len(email) > 250 or '@' not in email:
+        flash('Please enter a valid email address (at most 250 characters)')
+        return redirect(url_for('my_account'))
+    with dbi.connect() as conn:
+        customer_db.update_customer_email(conn, account_id, email)
+        conn.commit()
+    flash('Email updated')
+    return redirect(url_for('my_account'))
+
 @app.route('/my-customers/')
 def my_customers():
     """List the logged-in business's customers: everyone who booked one of
@@ -715,6 +751,9 @@ def getProfile(account_id):
     account_type = session.get('account_type')
     with dbi.connect() as conn:
         business = customer_db.get_business_profile(conn, account_id)
+        if business is None:
+            flash('No such business')
+            return redirect(url_for('index'))
         followers = posting_db.count_followers(conn, account_id)
         tags = tag_db.get_business_tags(conn, account_id)
     # only the business itself can edit tags and profile
@@ -724,6 +763,7 @@ def getProfile(account_id):
     business_name = business['business_name'] if business else None
     return render_template('business-profile.html', account_id=account_id, account_type=account_type, business_name=business_name, contact_info=contact_info, description=description, 
                            followers=followers, tags=tags, can_edit_tags=can_edit_tags)
+                           
 @app.route('/follow/<account_id>', methods=['POST'])
 def follow_business(account_id):
     customer_id = session.get('account_id')
@@ -770,7 +810,7 @@ def followed_businesses():
         businesses = customer_db.get_followed_businesses(conn, customer_id)
     return render_template('followed-businesses.html', page_title='Followed Businesses', businesses=businesses)
 
-def redirect_back(default_endpoint='feed'):
+def redirect_back(default_endpoint='index'):
     next_url = request.form.get('next', '')
     is_local_path = (
         next_url.startswith('/')
@@ -795,7 +835,7 @@ def like_post(post_id):
         post = posting_db.get_posting(conn, post_id)
         if post is None or post['status'] != 'active':
             flash('This posting is no longer available')
-            return redirect(url_for('customer_dashboard'))
+            return redirect(url_for('index'))
         liked = posting_db.toggle_like(conn, post_id, account_id)
     if liked:
         flash('Post liked')
@@ -816,7 +856,7 @@ def comment_post(post_id):
     comment = (request.form.get('comment', '')).strip()
     if not comment:
         flash('Comment cannot be empty')
-        return redirect(url_for('feed'))
+        return redirect(url_for('index'))
     
     with dbi.connect() as conn:
         added = posting_db.add_comment(conn, post_id, account_id, comment)

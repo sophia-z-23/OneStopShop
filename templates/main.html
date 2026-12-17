@@ -1,10 +1,9 @@
 {% extends "base.html" %}
 
 {% block main_content %}
-<h1>Main</h1>
-
 <h1>Main Feed</h1>
 
+{% if session.get('account_type') == 'customer' %}
 <section class="dashboard-card">
     <p>Welcome to One Stop Shop {{ customer['username'] }}. This is your dashboard.</p>
 
@@ -47,6 +46,7 @@
 {% else %}
 <p>You haven't sent any inquiries yet.</p>
 {% endif %}
+{% endif %}
 
 
 <a href="{{ url_for('index') }}">All</a>
@@ -68,7 +68,11 @@
                 {% endif %}
             </p>
             <p><a href="{{ url_for('show_post', post_id=posting.post_id) }}">
-              {{ 'View, make an offer, or send an inquiry' if posting.post_type == 'item' else 'View, book, or send an inquiry' }}
+              {% if session.get('account_type') == 'customer' %}
+                {{ 'View, make an offer, or send an inquiry' if posting.post_type == 'item' else 'View, book, or send an inquiry' }}
+              {% else %}
+                View posting
+              {% endif %}
             </a></p>
 
             {% if posting.title %}
@@ -104,7 +108,7 @@
                                     <span>
                                         {{ slot.start_time.strftime('%b %d, %Y %I:%M %p') }} - {{ slot.end_time.strftime('%I:%M %p') }}
                                     </span>
-                                    {% if slot.customer_id is none and slot.get('slot_id') %}
+                                    {% if slot.customer_id is none and slot.get('slot_id') and session.get('account_type') == 'customer' %}
                                         <form method="POST" action="{{ url_for('book_slot', slot_id=slot.slot_id) }}" style="display:inline;">
                                             <button type="submit">Book</button>
                                         </form>
@@ -130,6 +134,7 @@
                 </div>
             {% endif %}
 
+            {% if session.get('account_type') == 'customer' %}
             <form method="POST" action="{{ url_for('like_post', post_id=posting.post_id) }}">
                 <input type="hidden" name="next" value="{{ request.full_path}}#posting-{{ posting.post_id }}">
                 <button type="submit">Like</button>
@@ -145,6 +150,9 @@
             <form method="POST" action="{{ url_for('delete_comment', post_id=posting.post_id) }}">
                 <button type="submit">Delete Comment</button>
             </form>
+            {% else %}
+            <p>Likes: {{ posting.like_count }}</p>
+            {% endif %}
 
             {% for c in posting.comments %}
             <div class="comment-item">

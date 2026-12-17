@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block main_content %}
+<section class="post-item">
+  <h2>{{ customer['username'] }}</h2>
+  <p><strong>Email:</strong> {{ customer['email'] or 'None provided' }}</p>
+
+  <details class="edit-profile">
+    <summary>Edit profile</summary>
+    <form method="post" action="{{ url_for('edit_customer_email') }}">
+      <p><label>Email <input type="email" name="email" maxlength="250" value="{{ customer['email'] or '' }}" required></label></p>
+      <p><button type="submit">Save changes</button></p>
+    </form>
+  </details>
+</section>
+{% endblock %}

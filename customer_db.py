@@ -160,8 +160,18 @@ def get_postings(conn, customer_id, limit=50):
                 from posting p
                 inner join business b on p.account_id = b.account_id
                 left join likes l on p.post_id = l.post_id
+                where p.status = 'active'
                 group by p.post_id, b.business_name
                 order by p.created_at desc, p.post_id desc
                 limit %s''', (limit,))
         postings = curs.fetchall()
   return postings
+
+
+def update_customer_email(conn, account_id, email):
+  """Change the email a customer registered with; does not commit"""
+  with dbi.dict_cursor(conn) as curs:
+        curs.execute('''update account set email = %s
+                        where account_id = %s
+                          and account_type = 'customer' ''',
+                     [email, account_id])
