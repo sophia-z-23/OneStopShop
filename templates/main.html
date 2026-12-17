@@ -3,7 +3,162 @@
 {% block main_content %}
 <h1>Main</h1>
 
+<h1>Main Feed</h1>
+
+<section class="dashboard-card">
+    <p>Welcome to One Stop Shop {{ customer['username'] }}. This is your dashboard.</p>
+
+    <p>You are following {{ businesses|length }} businesses.</p>
+
+    <a href="{{ url_for('followed_businesses') }}">View Followed Businesses</a>
+</section>
 
 
+<h2>My offers</h2>
+{% if offers %}
+<ul>
+  {% for o in offers %}
+  <li>
+    ${{ '%.2f' | format(o.price) }} for <a href="{{ url_for('show_post', post_id=o.post_id) }}">{{ o.title or '(untitled)' }}</a>
+    from {{ o.business_name }}: <strong>{{ o.status | capitalize }}</strong>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>You haven't made any offers yet. Open an item and use "Make an offer".</p>
+{% endif %}
+
+
+<h2>My inquiries</h2>
+{% if inquiries %}
+<ul>
+  {% for q in inquiries %}
+  <li>
+    To {{ q.business_name }} about <a href="{{ url_for('show_post', post_id=q.post_id) }}">{{ q.title or '(untitled)' }}</a>
+    ({{ q.created_at }}): {{ q.message }}
+    {% if q.reply %}
+    <p><em>Reply:</em> {{ q.reply }}</p>
+    {% else %}
+    <p><em>No reply yet</em></p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>You haven't sent any inquiries yet.</p>
+{% endif %}
+
+
+<a href="{{ url_for('feed') }}">All</a>
+<a href="{{ url_for('feed', filter='following') }}">Following</a>
+
+{% if filter_mode == 'following' %}
+    <h2>Recent Postings from Followed Businesses</h2>
+{% else %}
+    <h2>Recent Postings from all Businesses</h2>
+{% endif %}
+{% if postings %}
+    {% for posting in postings %}
+        <div class="post-item" id="posting-{{ posting.post_id }}">
+            <p>
+                <strong>({{ posting.business_name }})</strong>
+                <span>- {{ posting.post_type }}</span>
+                {% if posting.created_at %}
+                    <small> {{ posting.created_at }}</small>
+                {% endif %}
+            </p>
+            <p><a href="{{ url_for('show_post', post_id=posting.post_id) }}">
+              {{ 'View, make an offer, or send an inquiry' if posting.post_type == 'item' else 'View, book, or send an inquiry' }}
+            </a></p>
+
+            {% if posting.title %}
+                <h3><a href="{{ url_for('show_post', post_id=posting.post_id) }}">{{ posting.title }}</a></h3>
+            {% endif %}
+
+            {% if posting.description %}
+                <p>{{ posting.description }}</p>
+            {% endif %}
+
+            {% if posting.post_type == 'item' and posting.price %}
+                <p><strong>Price:</strong> ${{ posting.price }}</p>
+            {% endif %}
+
+            {% with tags=posting.tags, can_edit=false, tag_url='', hide_heading=false %}
+                {% include 'tags.html' %}
+            {% endwith %}
+
+            {% if posting.image_link %}
+                <img src="{{ url_for('post_image', post_id=posting.post_id) }}"
+                     alt="{{ posting.post_type }} post by {{ posting.business_name }}"
+                     style="max-width: 300px"
+                     class="img-responsive">
+            {% endif %}
+
+            {% if posting.post_type == 'scheduling' %}
+                <div class="time-slots">
+                    <h4>Available Slots:</h4>
+                    {% if posting.time_slots %}
+                        <ul>
+                            {% for slot in posting.time_slots %}
+                                <li>
+                                    <span>
+                                        {{ slot.start_time.strftime('%b %d, %Y %I:%M %p') }} - {{ slot.end_time.strftime('%I:%M %p') }}
+                                    </span>
+                                    {% if slot.customer_id is none and slot.get('slot_id') %}
+                                        <form method="POST" action="{{ url_for('book_slot', slot_id=slot.slot_id) }}" style="display:inline;">
+                                            <button type="submit">Book</button>
+                                        </form>
+                                    {% elif slot.customer_id is none %}
+                                        <span><em>(Booking unavailable)</em></span>
+                                    {% elif slot.customer_id == session['account_id'] %}
+                                        <span>Booked by you</span>
+                                        {% if slot.get('slot_id') %}
+                                            <form method="POST" action="{{ url_for('unbook_slot', slot_id=slot.slot_id) }}" style="display:inline;">
+                                                <button type="submit">Cancel Booking</button>
+                                            </form>
+                                        {% endif %}
+                                    {% else %}
+                                        <span>Unavailable</span>
+                                    {% endif %}
+
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p>No available slots.</p>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('like_post', post_id=posting.post_id) }}">
+                <input type="hidden" name="next" value="{{ request.full_path}}#posting-{{ posting.post_id }}">
+                <button type="submit">Like</button>
+                <span>Likes: {{ posting.like_count }}</span>
+            </form>
+
+            <form method="POST" action="{{ url_for('comment_post', post_id=posting.post_id) }}">
+                <label for="comment-{{ posting.post_id }}">Comment:</label>
+                <input type="text" id="comment-{{ posting.post_id }}" name="comment" placeholder="Write a comment" required>
+                <button type="submit">Comment</button>
+            </form>
+
+            <form method="POST" action="{{ url_for('delete_comment', post_id=posting.post_id) }}">
+                <button type="submit">Delete Comment</button>
+            </form>
+
+            {% for c in posting.comments %}
+            <div class="comment-item">
+                <p><strong>{{ c.username or c.uid }}:</strong> {{ c.comment }}</p>
+                {% if c.reply %}
+                <p><strong>Business Reply:</strong> {{ c.reply }}</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+
+{% else %}
+  <p>No recent postings from any businesses.</p>
+{% endif %}
 
 {% endblock %}

@@ -12,14 +12,9 @@
 <body>
 
 {% block nav %}
-<<<<<<< HEAD
-<nav>
-  <ul>
-=======
 <nav class="topbar">
   <a class="brand" href="{{url_for('index')}}">OneStopShop</a>
   <ul class="nav-links">
->>>>>>> a8f5c35803e240a117c9ca3c2fac9282c4f89afe
     <li><a href="{{url_for('about')}}">About</a></li>
     <li><a href="{{url_for('search')}}">Search</a></li>
     {% if session.get('account_type') == 'business' %}
@@ -31,24 +26,16 @@
   </ul>
   <ul class="nav-user">
     {% if session.get('account_id') %}
-      {% if session.get('account_type') == 'business' %}
+      {% if session.get('account_type') == 'customer' %}
       <li><a href="{{url_for('getProfile', account_id=session['account_id'])}}">{{ session['username'] }}</a></li>
       {% else %}
-      <li><a href="{{url_for('customer_dashboard')}}">{{ session['username'] }}</a></li>
+      <li><a href="{{url_for('feed')}}">{{ feed }}</a></li>
       {% endif %}
       <li>
         <form method="post" action="{{url_for('logout')}}">
           <button type="submit">Log out</button>
         </form>
       </li>
-<<<<<<< HEAD
-      {% if session.get('account_type') == 'business' %}
-      <li><a href="{{url_for('getProfile', account_id=session['account_id'])}}">Profile</a></li>
-      {% else %}
-      <li><a href="{{url_for('feed')}}">Feed</a></li>
-      {% endif %}
-=======
->>>>>>> a8f5c35803e240a117c9ca3c2fac9282c4f89afe
     {% else %}
       <li><a href="{{url_for('login')}}">Log in</a></li>
       <li><a href="{{url_for('join')}}">Join</a></li>

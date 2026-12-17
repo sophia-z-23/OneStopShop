@@ -45,7 +45,36 @@ def allowed_file(filename):
 
 @app.route('/')
 def index():
-    return render_template('main.html', page_title='Main Page')
+    """Show the customer's main feed which lists all recent postings from all businesses."""
+    filter_mode = request.args.get('filter')
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+        
+    with dbi.connect() as conn:
+        customer = customer_db.get_customer(conn, account_id)
+        bookings = customer_db.get_bookings_with_business(conn, account_id, None)
+        offers = offer_db.get_offers_by_customer(conn, account_id)
+        inquiries = inquiry_db.get_inquiries_by_customer(conn, account_id)
+        businesses = customer_db.get_followed_businesses(conn, account_id)
+
+        if filter_mode == 'following':
+            postings = customer_db.get_followed_postings(conn, account_id, limit=50)
+        else:
+            postings = customer_db.get_postings(conn, account_id, limit=50)
+
+        for post in postings:
+            if post['post_type'] == 'scheduling':
+                post['time_slots'] = posting_db.get_time_slots(conn, post['post_id'])
+            else:
+                post['time_slots'] = []
+            post['comments'] = posting_db.get_comments(conn, post['post_id'])
+
+    return render_template('main.html', page_title='Feed',
+                           customer=customer, bookings=bookings, inquiries=inquiries, businesses=businesses, postings=postings)
+
+    #return render_template('main.html', page_title='Main Page')
 
 
 @app.route('/about/')
@@ -271,37 +300,6 @@ def customer_profile(customer_id):
     return render_template('customer.html', page_title=customer['username'],
                            customer=customer, bookings=bookings,
                            offers= offers)
-
-@app.route('/feed/')
-def feed():
-    """Show the customer's main feed which lists all recent postings from all businesses."""
-    filter_mode = request.args.get('filter')
-    account_id = session.get('account_id')
-    if account_id is None:
-        flash('Please log in first')
-        return redirect(url_for('login'))
-        
-    with dbi.connect() as conn:
-        customer = customer_db.get_customer(conn, account_id)
-        bookings = customer_db.get_bookings_with_business(conn, account_id, None)
-        offers = offer_db.get_offers_by_customer(conn, account_id)
-        inquiries = inquiry_db.get_inquiries_by_customer(conn, account_id)
-        businesses = customer_db.get_followed_businesses(conn, account_id)
-
-        if filter_mode == 'following':
-            postings = customer_db.get_followed_postings(conn, account_id, limit=50)
-        else:
-            postings = customer_db.get_postings(conn, account_id, limit=50)
-
-        for post in postings:
-            if post['post_type'] == 'scheduling':
-                post['time_slots'] = posting_db.get_time_slots(conn, post['post_id'])
-            else:
-                post['time_slots'] = []
-            post['comments'] = posting_db.get_comments(conn, post['post_id'])
-
-    return render_template('customer-dash.html', page_title='Customer Dashboard',
-                           customer=customer, bookings=bookings, inquiries=inquiries, businesses=businesses, postings=postings)
 
 @app.route('/post/<int:post_id>')
 def show_post(post_id):
