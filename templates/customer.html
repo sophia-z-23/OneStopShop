@@ -27,15 +27,17 @@
 </ul>
 {% endif %}
 
-{% if inquiries %}
-<h2>Inquiries to you</h2>
+{% if offers %}
+<h2>Offers to you</h2>
 <ul>
-  {% for q in inquiries %}
+  {% for o in offers %}
   <li>
-    About <a href="{{ url_for('show_post', post_id=q.post_id) }}">{{ q.title or '(untitled)' }}</a>
-    ({{ q.created_at }}){% if q.message %}: {{ q.message }}{% endif %}
+    ${{ '%.2f' | format(o.price) }} for <a href="{{ url_for('show_post', post_id=o.post_id) }}">{{ o.title or '(untitled)' }}</a>
+    ({{ o.created_at }}){% if o.message %}: {{ o.message }}{% endif %}
+    <strong>{{ o.status | capitalize }}</strong>
   </li>
   {% endfor %}
 </ul>
 {% endif %}
+
 {% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block main_content %}
+<h1>My Customers</h1>
+
+<p>Customers who booked one of your time slots or made an offer on one of your items.</p>
+
+{% if customers %}
+<table>
+  <tr><th>Customer</th><th>Email</th><th>Bookings</th><th>Offers</th></tr>
+  {% for c in customers %}
+  <tr>
+    <td><a href="{{ url_for('customer_profile', customer_id=c.account_id) }}">{{ c.username }}</a></td>
+    <td>{{ c.email or 'Not given' }}</td>
+    <td>{{ c.bookings }}</td>
+    <td>{{ c.offers }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>You don't have any customers yet. Customers appear here once they book a time slot or make an offer.</p>
+{% endif %}
+
+{% endblock %}

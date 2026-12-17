@@ -31,21 +31,6 @@ def get_bookings_with_business(conn, customer_id, business_id):
                         order by time_slot.start_time''',
                      [customer_id, business_id])
         return curs.fetchall()
-
-
-def get_inquiries_with_business(conn, customer_id, business_id):
-    """Return the inquiries this customer has sent about this
-    business's postings newest first"""
-    with dbi.dict_cursor(conn) as curs:
-        curs.execute('''select posting.post_id, posting.title,
-                               inquiry.message, inquiry.created_at
-                        from inquiry
-                        join posting on inquiry.post_id = posting.post_id
-                        where inquiry.customer_id = %s
-                          and posting.account_id = %s
-                        order by inquiry.created_at desc''',
-                     [customer_id, business_id])
-        return curs.fetchall()
   
 def search_business_name(conn, query):
   """Return a list of businesses whose business_name matches query"""
@@ -72,7 +57,7 @@ def search_post_tags(conn, query):
                         join business on posting.account_id = business.account_id
                         join post_tag on posting.post_id = post_tag.post_id
                         join tag on post_tag.tag_id = tag.tag_id
-                        where tag.name like %s
+                        where tag.name like %s and posting.status = 'active'
                         order by posting.created_at desc''', ('%' + query + '%',))
         return curs.fetchall()
   
@@ -81,6 +66,43 @@ def get_business_profile(conn, account_id):
   with dbi.dict_cursor(conn) as curs:
         curs.execute('''select contact_info, description, business_name from business where account_id = %s''', (account_id,))
         return curs.fetchone()
+
+
+def update_business_profile(conn, account_id, contact_info, description):
+    """Change a business's contact email and description; does not commit."""
+    with dbi.dict_cursor(conn) as curs:
+        curs.execute('''update business set contact_info = %s, description = %s
+                        where account_id = %s''',
+                     [contact_info, description, account_id])
+
+
+def get_customers_of_business(conn, business_id):
+    """Return the customers who booked one of this business's time slots
+    or made an offer on one of its items (with the count of each) sorted
+    alphabetically"""
+    with dbi.dict_cursor(conn) as curs:
+        curs.execute('''select account.account_id, account.username, account.email,
+                               (select count(*) from time_slot
+                                join posting on time_slot.post_id = posting.post_id
+                                where time_slot.customer_id = account.account_id
+                                  and posting.account_id = %s) as bookings,
+                               (select count(*) from offer
+                                join posting on offer.post_id = posting.post_id
+                                where offer.customer_id = account.account_id
+                                  and posting.account_id = %s) as offers
+                        from account
+                        join customers on account.account_id = customers.account_id
+                        where account.account_id in
+                              (select time_slot.customer_id from time_slot
+                               join posting on time_slot.post_id = posting.post_id
+                               where posting.account_id = %s)
+                           or account.account_id in
+                              (select offer.customer_id from offer
+                               join posting on offer.post_id = posting.post_id
+                               where posting.account_id = %s)
+                        order by account.username''',
+                     [business_id, business_id, business_id, business_id])
+        return curs.fetchall()
 
 def follow_business(conn, customer_id, business_id):
     """Insert a follow relationship between a customer and a business.
@@ -120,7 +142,7 @@ def get_followed_postings(conn, customer_id, limit=50):
                 inner join following f on p.account_id = f.bid
                 inner join business b on p.account_id = b.account_id
                 left join likes l on p.post_id = l.post_id
-                where f.cid = %s
+                where f.cid = %s and p.status = 'active'
                 group by p.post_id, b.business_name
                 order by p.created_at desc, p.post_id desc
                 limit %s''', (customer_id, limit))
