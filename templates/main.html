@@ -49,8 +49,8 @@
 {% endif %}
 
 
-<a href="{{ url_for('feed') }}">All</a>
-<a href="{{ url_for('feed', filter='following') }}">Following</a>
+<a href="{{ url_for('index') }}">All</a>
+<a href="{{ url_for('index', filter='following') }}">Following</a>
 
 {% if filter_mode == 'following' %}
     <h2>Recent Postings from Followed Businesses</h2>
