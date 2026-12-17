@@ -265,6 +265,8 @@ input[type="submit"]:hover, input[type="submit"]:focus{
 .remove-tag { border: none; background: none; cursor: pointer; padding: 0 2px; }
 .tag-msg { color: var(--color-alert); }
 .add-tag-form label { flex: 1 1 220px;}
+.add-tag-form { align-items: flex-end; }
+.add-tag-form button[type="submit"] { padding: 0.65rem 1.3rem; }
 .tag-box {margin: 0.75rem 0;}
 .tag-box h4 {margin-top: 0;}
 .no-tags { font-style: italic; opacity: 0.7; }

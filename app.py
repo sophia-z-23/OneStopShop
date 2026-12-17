@@ -127,26 +127,6 @@ def login():
         return redirect(url_for('new_post'))
     return redirect(url_for('index'))
 
-
-# log in as any account without a password for testing
-# Delete this route later 
-@app.route('/test-login/<int:account_id>')
-def test_login(account_id):
-    with dbi.connect() as conn:
-        row = auth_db.get_account(conn, account_id)
-    if row is None:
-        flash(f'No account with id {account_id}')
-        return redirect(url_for('index'))
-    session['account_id'] = row['account_id']
-    session['username'] = row['username']
-    session['account_type'] = row['account_type']
-    session['logged_in'] = True
-    flash('TEST LOGIN as {} ({})'.format(row['username'], row['account_type']))
-    if row['account_type'] == 'business':
-        return redirect(url_for('new_post'))
-    return redirect(url_for('index'))
-
-
 @app.route('/logout/', methods=['POST'])
 def logout():
     if 'account_id' in session:
@@ -741,12 +721,14 @@ def getProfile(account_id):
     business_name = business['business_name'] if business else None
     return render_template('business-profile.html', account_id=account_id, account_type=account_type, business_name=business_name, contact_info=contact_info, description=description, 
                            followers=followers, tags=tags, can_edit_tags=can_edit_tags)
-
 @app.route('/follow/<account_id>', methods=['POST'])
 def follow_business(account_id):
     customer_id = session.get('account_id')
     if customer_id is None:
         flash('You must be logged in to follow a business')
+        return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can follow a business')
         return redirect(url_for('index'))
     with dbi.connect() as conn:
         added = customer_db.follow_business(conn, customer_id, account_id)
@@ -761,6 +743,9 @@ def unfollow_business(account_id):
     customer_id = session.get('account_id')
     if customer_id is None:
         flash('You must be logged in to unfollow a business')
+        return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can unfollow a business')
         return redirect(url_for('index'))
     with dbi.connect() as conn:
         unfollowed = customer_db.unfollow_business(conn, customer_id, account_id)
@@ -788,8 +773,15 @@ def like_post(post_id):
     if account_id is None:
         flash('You must be logged in to like a post')
         return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can like a post')
+        return redirect(url_for('index'))
 
     with dbi.connect() as conn:
+        post = posting_db.get_posting(conn, post_id)
+        if post is None or post['status'] != 'active':
+            flash('This posting is no longer available')
+            return redirect(url_for('customer_dashboard'))
         liked = posting_db.toggle_like(conn, post_id, account_id)
     if liked:
         flash('Post liked')
@@ -802,6 +794,9 @@ def comment_post(post_id):
     account_id = session.get('account_id')
     if account_id is None:
         flash('You must be logged in to comment')
+        return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can comment')
         return redirect(url_for('index'))
     
     comment = (request.form.get('comment', '')).strip()
@@ -823,6 +818,9 @@ def delete_comment(post_id):
     if account_id is None:
         flash('You must be logged in to delete a comment')
         return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can delete a comment')
+        return redirect(url_for('index'))
     
     with dbi.connect() as conn:
         deleted = posting_db.delete_comment(conn, post_id, account_id)
@@ -838,6 +836,9 @@ def book_slot(slot_id):
     if account_id is None:
         flash('You must be logged in to book a slot')
         return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can book a slot')
+        return redirect(url_for('index'))
 
     with dbi.connect() as conn:
         booked = posting_db.book_slot(conn, slot_id, account_id)
@@ -852,6 +853,9 @@ def unbook_slot(slot_id):
     account_id = session.get('account_id')
     if account_id is None:
         flash('You must be logged in to unbook a slot')
+        return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can unbook a slot')
         return redirect(url_for('index'))
 
     with dbi.connect() as conn:

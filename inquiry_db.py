@@ -1,6 +1,5 @@
 """Queries for inquiries, which are private questions a customer sends a business
-about one posting. Unlike comments, only the business (and the customer
-who sent it) can see an inquiry, and the business can reply to it"""
+about one posting. The owner of the posting can reply to it"""
 
 import cs304dbi as dbi
 
