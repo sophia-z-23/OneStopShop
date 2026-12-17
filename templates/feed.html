@@ -1,20 +1,25 @@
 {% extends "base.html" %}
 
 {% block main_content %}
-<h1>Dashboard</h1>
+<h1>Main Feed</h1>
 
 <section class="dashboard-card">
-    <p>Welcome to One Stop Shop {{ customer['username'] }}. This is your dashboard.</p>
-
-    <p>You are following {{ businesses|length }} businesses.</p>
-
-    <a href="{{ url_for('followed_businesses') }}">View Followed Businesses</a>
+    <p>Welcome to One Stop Shop {{ customer['username'] }}. This is your main feed.</p>
+    <p>You are currently following {{ businesses|length }} businesses.</p>
+    <a href="{{ url_for('followed_businesses')}}">View Followed Businesses</a>
 </section>
 
-<h2>Recent Postings from Followed Businesses</h2>
+<a href="{{ url_for('feed') }}">All</a>
+<a href="{{ url_for('feed', filter='following') }}">Following</a>
+
+{% if filter_mode == 'following' %}
+    <h2>Recent Postings from Followed Businesses</h2>
+{% else %}
+    <h2>Recent Postings from all Businesses</h2>
+{% endif %}
 {% if postings %}
     {% for posting in postings %}
-        <div class="post-item">
+        <div class="post-item" id="posting-{{ posting.post_id }}">
             <p>
                 <strong>({{ posting.business_name }})</strong>
                 <span>- {{ posting.post_type }}</span>
@@ -83,6 +88,7 @@
             {% endif %}
 
             <form method="POST" action="{{ url_for('like_post', post_id=posting.post_id) }}">
+                <input type="hidden" name="next" value="{{ request.full_path}}#posting-{{ posting.post_id }}">
                 <button type="submit">Like</button>
                 <span>Likes: {{ posting.like_count }}</span>
             </form>
@@ -109,7 +115,7 @@
     {% endfor %}
 
 {% else %}
-  <p>No recent postings from followed businesses.</p>
+  <p>No recent postings from any businesses.</p>
 {% endif %}
 
 {% endblock %}

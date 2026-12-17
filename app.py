@@ -290,9 +290,10 @@ def customer_profile(customer_id):
                            customer=customer, bookings=bookings,
                            inquiries=inquiries)
 
-@app.route('/customer-dashboard')
-def customer_dashboard():
-    """Show the customer's dashboard with their information and interactions."""
+@app.route('/feed/')
+def feed():
+    """Show the customer's main feed which lists all recent postings from all businesses."""
+    filter_mode = request.args.get('filter')
     account_id = session.get('account_id')
     if account_id is None:
         flash('Please log in first')
@@ -303,7 +304,11 @@ def customer_dashboard():
         bookings = customer_db.get_bookings_with_business(conn, account_id, None)
         inquiries = customer_db.get_inquiries_with_business(conn, account_id, None)
         businesses = customer_db.get_followed_businesses(conn, account_id)
-        postings = customer_db.get_followed_postings(conn, account_id, limit=50)
+
+        if filter_mode == 'following':
+            postings = customer_db.get_followed_postings(conn, account_id, limit=50)
+        else:
+            postings = customer_db.get_postings(conn, account_id, limit=50)
 
         for post in postings:
             if post['post_type'] == 'scheduling':
@@ -312,8 +317,8 @@ def customer_dashboard():
                 post['time_slots'] = []
             post['comments'] = posting_db.get_comments(conn, post['post_id'])
 
-    return render_template('customer-dash.html', page_title='Customer Dashboard',
-                           customer=customer, bookings=bookings, inquiries=inquiries, businesses=businesses, postings=postings)
+    return render_template('feed.html', page_title='Feed',
+                           customer=customer, bookings=bookings, inquiries=inquiries, businesses=businesses, postings=postings, filter_mode=filter_mode)
 
 @app.route('/post/<int:post_id>')
 def show_post(post_id):
@@ -538,6 +543,17 @@ def followed_businesses():
         businesses = customer_db.get_followed_businesses(conn, customer_id)
     return render_template('followed-businesses.html', page_title='Followed Businesses', businesses=businesses)
 
+def redirect_back(default_endpoint='feed'):
+    next_url = request.form.get('next', '')
+    is_local_path = (
+        next_url.startswith('/')
+        and not next_url.startswith('//')
+        and not next_url.startswith('/\\')
+    )
+    if is_local_path:
+        return redirect(next_url)
+    return redirect(url_for(default_endpoint))
+
 @app.route('/like/<post_id>', methods=['POST'])
 def like_post(post_id):
     account_id = session.get('account_id')
@@ -551,7 +567,7 @@ def like_post(post_id):
         flash('Post liked')
     else:
         flash('Post unliked')
-    return redirect(url_for('customer_dashboard'))
+    return redirect_back()
 
 @app.route('/comment/<post_id>', methods=['POST'])
 def comment_post(post_id):
@@ -563,7 +579,7 @@ def comment_post(post_id):
     comment = (request.form.get('comment', '')).strip()
     if not comment:
         flash('Comment cannot be empty')
-        return redirect(url_for('customer_dashboard'))
+        return redirect(url_for('feed'))
     
     with dbi.connect() as conn:
         added = posting_db.add_comment(conn, post_id, account_id, comment)
@@ -571,7 +587,7 @@ def comment_post(post_id):
         flash('Comment added')
     else:
         flash('Failed to add comment')
-    return redirect(url_for('customer_dashboard'))
+    return redirect_back()
 
 @app.route('/delete-comment/<post_id>', methods=['POST'])
 def delete_comment(post_id):
@@ -586,7 +602,7 @@ def delete_comment(post_id):
         flash('Comment deleted')
     else:
         flash('Failed to delete comment')
-    return redirect(url_for('customer_dashboard'))
+    return redirect_back()
 
 @app.route('/book-slot/<int:slot_id>', methods=['POST'])
 def book_slot(slot_id):
@@ -601,7 +617,7 @@ def book_slot(slot_id):
         flash('Slot booked')
     else:
         flash('Failed to book slot')
-    return redirect(url_for('customer_dashboard'))
+    return redirect_back()
 
 @app.route('/unbook-slot/<int:slot_id>', methods=['POST'])
 def unbook_slot(slot_id):
@@ -616,7 +632,7 @@ def unbook_slot(slot_id):
         flash('Slot unbooked')
     else:
         flash('Failed to unbook slot')
-    return redirect(url_for('customer_dashboard'))
+    return redirect_back()
 
 if __name__ == '__main__':
     import sys, os

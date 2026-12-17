@@ -14,7 +14,6 @@
 {% block nav %}
 <nav>
   <ul>
-    <li><a href="{{url_for('index')}}">Main</a></li>
     <li><a href="{{url_for('about')}}">About</a></li>
     <li><a href="{{url_for('search')}}">Search</a></li>
     {% if session.get('account_id') %}
@@ -31,7 +30,7 @@
       {% if session.get('account_type') == 'business' %}
       <li><a href="{{url_for('getProfile', account_id=session['account_id'])}}">Profile</a></li>
       {% else %}
-      <li><a href="{{url_for('customer_dashboard')}}">Profile</a></li>
+      <li><a href="{{url_for('feed')}}">Feed</a></li>
       {% endif %}
     {% else %}
       <li><a href="{{url_for('login')}}">Log in</a></li>

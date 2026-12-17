@@ -126,3 +126,20 @@ def get_followed_postings(conn, customer_id, limit=50):
                 limit %s''', (customer_id, limit))
         postings = curs.fetchall()
   return postings
+
+def get_postings(conn, customer_id, limit=50):
+  """Return a list of postings from all businesses.
+  limit: maximum number of postings to return."""
+  with dbi.dict_cursor(conn) as curs:
+        curs.execute('''select p.post_id, p.account_id, p.post_type, p.image_link, p.created_at,
+                p.title, p.description, p.price, 
+                b.business_name as business_name,
+                count(l.post_id) as like_count
+                from posting p
+                inner join business b on p.account_id = b.account_id
+                left join likes l on p.post_id = l.post_id
+                group by p.post_id, b.business_name
+                order by p.created_at desc, p.post_id desc
+                limit %s''', (limit,))
+        postings = curs.fetchall()
+  return postings
