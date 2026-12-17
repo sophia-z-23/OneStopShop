@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block main_content %}
+<h1>Offers</h1>
+
+<h2>Waiting for your answer ({{ pending|length }})</h2>
+{% if pending %}
+<p>Accepting an offer takes the item down and declines its other pending offers.</p>
+<table>
+  <tr><th>Item</th><th>Customer</th><th>Offer</th><th>Message</th><th>Sent</th><th>Answer</th></tr>
+  {% for o in pending %}
+  <tr>
+    <td><a href="{{ url_for('show_post', post_id=o.post_id) }}">{{ o.title or '(untitled)' }}</a></td>
+    <td><a href="{{ url_for('customer_profile', customer_id=o.account_id) }}">{{ o.username }}</a></td>
+    <td>${{ '%.2f' | format(o.price) }}</td>
+    <td>{{ o.message or '' }}</td>
+    <td>{{ o.created_at }}</td>
+    <td>
+      <form method="post" action="{{ url_for('answer_offer', offer_id=o.offer_id) }}">
+        <input type="hidden" name="return_to" value="offers">
+        <button type="submit" name="action" value="accept">Accept</button>
+        <button type="submit" name="action" value="decline">Decline</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No offers waiting.</p>
+{% endif %}
+
+<h2>Answered ({{ answered|length }})</h2>
+{% if answered %}
+<table>
+  <tr><th>Item</th><th>Customer</th><th>Offer</th><th>Message</th><th>Sent</th><th>Status</th></tr>
+  {% for o in answered %}
+  <tr>
+    <td><a href="{{ url_for('show_post', post_id=o.post_id) }}">{{ o.title or '(untitled)' }}</a></td>
+    <td><a href="{{ url_for('customer_profile', customer_id=o.account_id) }}">{{ o.username }}</a></td>
+    <td>${{ '%.2f' | format(o.price) }}</td>
+    <td>{{ o.message or '' }}</td>
+    <td>{{ o.created_at }}</td>
+    <td>{{ o.status | capitalize }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No answered offers yet.</p>
+{% endif %}
+{% endblock %}

@@ -7,6 +7,17 @@
   <p><strong>About:</strong> {{ description  or 'No description provided' }}</p>
   <p><strong>Followers:</strong> {{ followers }}</p>
 
+  {% if can_edit_tags %}
+  <details class="edit-profile">
+    <summary>Edit profile</summary>
+    <form method="post" action="{{ url_for('edit_profile') }}">
+      <p><label>Contact email <input type="email" name="contact_info" maxlength="250" value="{{ contact_info or '' }}"></label></p>
+      <p><label>Description <textarea name="description" maxlength="500">{{ description or '' }}</textarea></label></p>
+      <p><button type="submit">Save changes</button></p>
+    </form>
+  </details>
+  {% endif %}
+
   {% with can_edit=can_edit_tags, tag_url=url_for('business_tags') %}
     {% include 'tags.html' %}
   {% endwith %}

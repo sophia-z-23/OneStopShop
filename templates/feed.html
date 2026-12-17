@@ -4,10 +4,48 @@
 <h1>Main Feed</h1>
 
 <section class="dashboard-card">
-    <p>Welcome to One Stop Shop {{ customer['username'] }}. This is your main feed.</p>
-    <p>You are currently following {{ businesses|length }} businesses.</p>
-    <a href="{{ url_for('followed_businesses')}}">View Followed Businesses</a>
+    <p>Welcome to One Stop Shop {{ customer['username'] }}. This is your dashboard.</p>
+
+    <p>You are following {{ businesses|length }} businesses.</p>
+
+    <a href="{{ url_for('followed_businesses') }}">View Followed Businesses</a>
 </section>
+
+
+<h2>My offers</h2>
+{% if offers %}
+<ul>
+  {% for o in offers %}
+  <li>
+    ${{ '%.2f' | format(o.price) }} for <a href="{{ url_for('show_post', post_id=o.post_id) }}">{{ o.title or '(untitled)' }}</a>
+    from {{ o.business_name }}: <strong>{{ o.status | capitalize }}</strong>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>You haven't made any offers yet. Open an item and use "Make an offer".</p>
+{% endif %}
+
+
+<h2>My inquiries</h2>
+{% if inquiries %}
+<ul>
+  {% for q in inquiries %}
+  <li>
+    To {{ q.business_name }} about <a href="{{ url_for('show_post', post_id=q.post_id) }}">{{ q.title or '(untitled)' }}</a>
+    ({{ q.created_at }}): {{ q.message }}
+    {% if q.reply %}
+    <p><em>Reply:</em> {{ q.reply }}</p>
+    {% else %}
+    <p><em>No reply yet</em></p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>You haven't sent any inquiries yet.</p>
+{% endif %}
+
 
 <a href="{{ url_for('feed') }}">All</a>
 <a href="{{ url_for('feed', filter='following') }}">Following</a>
@@ -27,9 +65,12 @@
                     <small> {{ posting.created_at }}</small>
                 {% endif %}
             </p>
+            <p><a href="{{ url_for('show_post', post_id=posting.post_id) }}">
+              {{ 'View, make an offer, or send an inquiry' if posting.post_type == 'item' else 'View, book, or send an inquiry' }}
+            </a></p>
 
             {% if posting.title %}
-                <h3>{{ posting.title }}</h3>
+                <h3><a href="{{ url_for('show_post', post_id=posting.post_id) }}">{{ posting.title }}</a></h3>
             {% endif %}
 
             {% if posting.description %}

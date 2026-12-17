@@ -3,6 +3,21 @@
 {% block main_content %}
 <h1>{{ post.title }}</h1>
 
+{% if is_owner %}
+<div class="post-status">
+  <p><strong>Status:</strong>
+    {% if post.status == 'active' %}Active (shown in feeds and search){% else %}Inactive (hidden from feeds and search){% endif %}</p>
+  <form method="post" action="{{ url_for('set_post_status', post_id=post.post_id) }}">
+    <input type="hidden" name="return_to" value="post">
+    {% if post.status == 'active' %}
+    <button type="submit" name="action" value="take_down">Take down</button>
+    {% else %}
+    <button type="submit" name="action" value="put_back">Put back up</button>
+    {% endif %}
+  </form>
+</div>
+{% endif %}
+
 <div class="post-item">
 {% if post.image_link %}
 <img src="{{ url_for('post_image', post_id=post.post_id) }}" alt="{{ post.title }}" style="max-width: 300px">
@@ -28,11 +43,106 @@
   <li>
     {{ slot.start_time.strftime('%a %b %d, %I:%M %p') }}
     to {{ slot.end_time.strftime('%I:%M %p') }}
-    {% if slot.customer_id is not none %}(booked){% else %}(open){% endif %}
+    {% if slot.customer_id is not none %}(booked{% if is_owner %} by <a href="{{ url_for('customer_profile', customer_id=slot.customer_id) }}">{{ slot.username }}</a>{% endif %}){% else %}(open){% endif %}
   </li>
   {% endfor %}
 </ul>
 </div>
+{% endif %}
+
+{% if is_owner and post.post_type == 'item' %}
+<h2>Offers ({{ offers|length }})</h2>
+{% if offers %}
+<ul>
+  {% for o in offers %}
+  <li>
+    <a href="{{ url_for('customer_profile', customer_id=o.account_id) }}">{{ o.username }}</a>
+    offered ${{ '%.2f' | format(o.price) }} ({{ o.created_at }}){% if o.message %}: {{ o.message }}{% endif %}
+    <strong>{{ o.status | capitalize }}</strong>
+    {% if o.status == 'pending' %}
+    <form method="post" action="{{ url_for('answer_offer', offer_id=o.offer_id) }}">
+      <input type="hidden" name="return_to" value="post">
+      <button type="submit" name="action" value="accept">Accept</button>
+      <button type="submit" name="action" value="decline">Decline</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No offers yet.</p>
+{% endif %}
+{% endif %}
+
+{% if is_customer and post.post_type == 'item' %}
+<h2>Make an offer</h2>
+<form method="post" action="{{ url_for('make_offer', post_id=post.post_id) }}">
+  <p><label>Your offer ($) <input type="number" name="price" min="0.01" max="999999.99" step="0.01" required></label></p>
+  <p><label>Message (optional) <textarea name="message" maxlength="1000"></textarea></label></p>
+  <p><button type="submit">Send offer</button></p>
+</form>
+{% if my_offers %}
+<h3>Your offers</h3>
+<ul>
+  {% for o in my_offers %}
+  <li>${{ '%.2f' | format(o.price) }} ({{ o.created_at }}){% if o.message %}: {{ o.message }}{% endif %}
+    <strong>{{ o.status | capitalize }}</strong></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+
+{% if is_owner %}
+<h2>Inquiries ({{ inquiries|length }})</h2>
+<p><em>Inquiries are private: customers can't see each other's, and only the customer who asked sees your reply.</em></p>
+{% if inquiries %}
+<ul>
+  {% for q in inquiries %}
+  <li>
+    <a href="{{ url_for('customer_profile', customer_id=q.account_id) }}">{{ q.username }}</a>
+    ({{ q.created_at }}): {{ q.message }}
+    {% if q.reply %}
+    <p><em>Your reply:</em> {{ q.reply }}</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('reply_inquiry', inquiry_id=q.inquiry_id) }}">
+      <label>{{ 'Edit your reply' if q.reply else 'Reply' }}
+        <input type="text" name="reply" maxlength="1000" value="{{ q.reply or '' }}">
+      </label>
+      <button type="submit">{{ 'Update reply' if q.reply else 'Reply' }}</button>
+      {% if q.reply %}
+      <button type="submit" name="action" value="remove">Remove reply</button>
+      {% endif %}
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No inquiries yet.</p>
+{% endif %}
+{% endif %}
+
+{% if is_customer %}
+<h2>Send an inquiry</h2>
+<p><em>Unlike comments, an inquiry is private: only the business can see it, and the business can reply to you here.</em></p>
+<form method="post" action="{{ url_for('send_inquiry', post_id=post.post_id) }}">
+  <p><label>Your question <textarea name="message" maxlength="1000" required></textarea></label></p>
+  <p><button type="submit">Send inquiry</button></p>
+</form>
+{% if my_inquiries %}
+<h3>Your inquiries</h3>
+<ul>
+  {% for q in my_inquiries %}
+  <li>
+    ({{ q.created_at }}) {{ q.message }}
+    {% if q.reply %}
+    <p><em>Reply from the business:</em> {{ q.reply }}</p>
+    {% else %}
+    <p><em>No reply yet</em></p>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% endif %}
 
 <p>Likes: {{ like_count }}</p>

@@ -16,6 +16,8 @@ import posting_db
 import auth_db
 import customer_db
 import tag_db
+import offer_db
+import inquiry_db
 
 # we need a secret_key to use flash() and sessions
 app.secret_key = secrets.token_hex()
@@ -124,26 +126,6 @@ def login():
     if row['account_type'] == 'business':
         return redirect(url_for('new_post'))
     return redirect(url_for('index'))
-
-
-# log in as any account without a password for testing
-# Delete this route later 
-@app.route('/test-login/<int:account_id>')
-def test_login(account_id):
-    with dbi.connect() as conn:
-        row = auth_db.get_account(conn, account_id)
-    if row is None:
-        flash(f'No account with id {account_id}')
-        return redirect(url_for('index'))
-    session['account_id'] = row['account_id']
-    session['username'] = row['username']
-    session['account_type'] = row['account_type']
-    session['logged_in'] = True
-    flash('TEST LOGIN as {} ({})'.format(row['username'], row['account_type']))
-    if row['account_type'] == 'business':
-        return redirect(url_for('new_post'))
-    return redirect(url_for('index'))
-
 
 @app.route('/logout/', methods=['POST'])
 def logout():
@@ -280,15 +262,15 @@ def customer_profile(customer_id):
         customer = customer_db.get_customer(conn, customer_id)
         bookings = customer_db.get_bookings_with_business(conn, customer_id,
                                                           account_id)
-        inquiries = customer_db.get_inquiries_with_business(conn, customer_id,
-                                                            account_id)
+        offers = offer_db.get_offers_with_business(conn, customer_id,
+                                                   account_id)
     # Only show people who are this business's customers: they booked a slot or sent an inquiry. Same message whether or not the customer exists.
-    if customer is None or not (bookings or inquiries):
+    if customer is None or not (bookings or offers):
         flash('You can only view your own customers')
         return redirect(url_for('index'))
     return render_template('customer.html', page_title=customer['username'],
                            customer=customer, bookings=bookings,
-                           inquiries=inquiries)
+                           offers= offers)
 
 @app.route('/feed/')
 def feed():
@@ -302,7 +284,8 @@ def feed():
     with dbi.connect() as conn:
         customer = customer_db.get_customer(conn, account_id)
         bookings = customer_db.get_bookings_with_business(conn, account_id, None)
-        inquiries = customer_db.get_inquiries_with_business(conn, account_id, None)
+        offers = offer_db.get_offers_by_customer(conn, account_id)
+        inquiries = inquiry_db.get_inquiries_by_customer(conn, account_id)
         businesses = customer_db.get_followed_businesses(conn, account_id)
 
         if filter_mode == 'following':
@@ -317,8 +300,8 @@ def feed():
                 post['time_slots'] = []
             post['comments'] = posting_db.get_comments(conn, post['post_id'])
 
-    return render_template('feed.html', page_title='Feed',
-                           customer=customer, bookings=bookings, inquiries=inquiries, businesses=businesses, postings=postings, filter_mode=filter_mode)
+    return render_template('customer-dash.html', page_title='Customer Dashboard',
+                           customer=customer, bookings=bookings, inquiries=inquiries, businesses=businesses, postings=postings)
 
 @app.route('/post/<int:post_id>')
 def show_post(post_id):
@@ -328,16 +311,214 @@ def show_post(post_id):
         if post is None:
             flash('No such posting')
             return redirect(url_for('index'))
-        slots = posting_db.get_time_slots(conn, post_id)
+        # only the business that made this posting gets reply forms and
+        # sees who booked each slot and the offers on it
+        is_owner = session.get('account_id') == post['account_id']
+        if post['status'] != 'active' and not is_owner:
+            flash('This posting is no longer available')
+            return redirect(url_for('index'))
+        if is_owner:
+            slots = posting_db.get_time_slots_with_customers(conn, post_id)
+            offers = offer_db.get_offers_for_post(conn, post_id)
+            inquiries = inquiry_db.get_inquiries_for_post(conn, post_id)
+        else:
+            slots = posting_db.get_time_slots(conn, post_id)
+            offers = []
+            inquiries = []
+        # a logged-in customer can make offers on items and see their own offers
+        is_customer = session.get('account_type') == 'customer'
+        if is_customer:
+            my_offers = offer_db.get_customer_offers_for_post(
+                conn, session.get('account_id'), post_id)
+            my_inquiries = inquiry_db.get_customer_inquiries_for_post(
+                conn, session.get('account_id'), post_id)
+        else:
+            my_offers = []
+            my_inquiries = []
         like_count = posting_db.count_likes(conn, post_id)
         comments = posting_db.get_comments(conn, post_id)
         tags = tag_db.get_post_tags(conn, post_id)
-    # only the business that made this posting gets reply forms
-    is_owner = session.get('account_id') == post['account_id']
     return render_template('post.html', page_title=post['title'],
                            post=post, slots=slots, like_count=like_count,
-                           comments=comments, is_owner=is_owner, tags=tags)
+                           comments=comments, is_owner=is_owner, tags=tags,
+                           offers=offers, my_offers=my_offers,
+                           inquiries=inquiries, my_inquiries=my_inquiries,
+                           is_customer=is_customer)
 
+@app.route('/post/<int:post_id>/status', methods=['POST'])
+def set_post_status(post_id):
+    """The owner takes a posting down (hidden from feed and search) or puts
+    it back up"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    action = request.form.get('action')
+    if action not in ('take_down', 'put_back'):
+        flash('Unknown action')
+        return redirect(url_for('my_postings'))
+    with dbi.connect() as conn:
+        post = posting_db.get_posting(conn, post_id)
+        if post is None or post['account_id'] != account_id:
+            flash('You can only change your own postings')
+            return redirect(url_for('index'))
+        posting_db.set_status(conn, post_id,
+                              'active' if action == 'put_back' else 'inactive')
+        conn.commit()
+    if action == 'take_down':
+        flash(f"Took down {post['title'] or 'the posting'}: it no longer appears in feeds or search")
+    else:
+        flash(f"{post['title'] or 'The posting'} is visible again")
+    if request.form.get('return_to') == 'post':
+        return redirect(url_for('show_post', post_id=post_id))
+    return redirect(url_for('my_postings'))
+
+@app.route('/post/<int:post_id>/offer', methods=['POST'])
+def make_offer(post_id):
+    """A customer offers a price (and an optional message) for an item"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can make offers')
+        return redirect(url_for('show_post', post_id=post_id))
+    try:
+        price = round(float(request.form.get('price', '')), 2)
+    except ValueError:
+        flash('Please enter your offer as a number, e.g. 12.50')
+        return redirect(url_for('show_post', post_id=post_id))
+    if price <= 0 or price > 999999.99:
+        flash('Offers must be between $0.01 and $999,999.99')
+        return redirect(url_for('show_post', post_id=post_id))
+    message = request.form.get('message', '').strip() or None
+    if message is not None and len(message) > 1000:
+        flash('Messages can be at most 1000 characters')
+        return redirect(url_for('show_post', post_id=post_id))
+    with dbi.connect() as conn:
+        post = posting_db.get_posting(conn, post_id)
+        if post is None or post['status'] != 'active':
+            flash('This posting is no longer available')
+            return redirect(url_for('index'))
+        if post['post_type'] != 'item':
+            flash('Offers can only be made on items')
+            return redirect(url_for('show_post', post_id=post_id))
+        offer_db.make_offer(conn, account_id, post_id, price, message)
+        conn.commit()
+    flash(f'Your offer of ${price:.2f} was sent to the business')
+    return redirect(url_for('show_post', post_id=post_id))
+
+
+@app.route('/offers/')
+def business_offers():
+    """A business sees every offer on its items, pending ones first"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    if session.get('account_type') != 'business':
+        flash('Only business accounts receive offers')
+        return redirect(url_for('index'))
+    with dbi.connect() as conn:
+        offers = offer_db.get_offers_for_business(conn, account_id)
+    pending = [o for o in offers if o['status'] == 'pending']
+    answered = [o for o in offers if o['status'] != 'pending']
+    return render_template('offers.html', page_title='Offers',
+                           pending=pending, answered=answered)
+
+
+@app.route('/offers/<int:offer_id>/status', methods=['POST'])
+def answer_offer(offer_id):
+    """The business that owns the item accepts or declines a pending offer.
+    Accepting takes the item down and declines its other pending offers"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    action = request.form.get('action')
+    if action not in ('accept', 'decline'):
+        flash('Unknown action')
+        return redirect(url_for('business_offers'))
+    with dbi.connect() as conn:
+        offer = offer_db.get_offer(conn, offer_id)
+        if offer is None or offer['business_id'] != account_id:
+            flash('You can only answer offers on your own postings')
+            return redirect(url_for('index'))
+        if offer['status'] != 'pending':
+            flash(f"That offer was already {offer['status']}")
+            return redirect(url_for('business_offers'))
+        if action == 'accept':
+            offer_db.set_offer_status(conn, offer_id, 'accepted')
+            offer_db.decline_other_offers(conn, offer['post_id'], offer_id)
+            posting_db.set_status(conn, offer['post_id'], 'inactive')
+        else:
+            offer_db.set_offer_status(conn, offer_id, 'declined')
+        conn.commit()
+    item = offer['title'] or 'the item'
+    if action == 'accept':
+        flash(f"Accepted the ${offer['price']:.2f} offer for {item}. "
+              f"{item} was taken down and its other pending offers were declined.")
+    else:
+        flash(f"Declined the ${offer['price']:.2f} offer for {item}")
+    if request.form.get('return_to') == 'post':
+        return redirect(url_for('show_post', post_id=offer['post_id']))
+    return redirect(url_for('business_offers'))
+
+
+@app.route('/post/<int:post_id>/inquiry', methods=['POST'])
+def send_inquiry(post_id):
+    """A customer sends the business a private question about a posting"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can send inquiries')
+        return redirect(url_for('show_post', post_id=post_id))
+    message = request.form.get('message', '').strip()
+    if not message:
+        flash('Please enter your inquiry')
+        return redirect(url_for('show_post', post_id=post_id))
+    if len(message) > 1000:
+        flash('Inquiries can be at most 1000 characters')
+        return redirect(url_for('show_post', post_id=post_id))
+    with dbi.connect() as conn:
+        post = posting_db.get_posting(conn, post_id)
+        if post is None or post['status'] != 'active':
+            flash('This posting is no longer available')
+            return redirect(url_for('index'))
+        inquiry_db.make_inquiry(conn, account_id, post_id, message)
+        conn.commit()
+    flash('Your inquiry was sent. Only the business can see it.')
+    return redirect(url_for('show_post', post_id=post_id))
+
+
+@app.route('/inquiry/<int:inquiry_id>/reply', methods=['POST'])
+def reply_inquiry(inquiry_id):
+    """The business that owns the posting replies to (or edits, or removes
+    its reply to) an inquiry, only the customer who sent it sees the reply"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    remove = request.form.get('action') == 'remove'
+    reply = request.form.get('reply', '').strip()
+    with dbi.connect() as conn:
+        inquiry = inquiry_db.get_inquiry(conn, inquiry_id)
+        if inquiry is None or inquiry['business_id'] != account_id:
+            flash('You can only reply to inquiries on your own postings')
+            return redirect(url_for('index'))
+        post_id = inquiry['post_id']
+        if not remove and not reply:
+            flash('Please enter a reply')
+            return redirect(url_for('show_post', post_id=post_id))
+        if len(reply) > 1000:
+            flash('Replies can be at most 1000 characters')
+            return redirect(url_for('show_post', post_id=post_id))
+        inquiry_db.set_reply(conn, inquiry_id, None if remove else reply)
+        conn.commit()
+    flash('Reply removed' if remove else 'Reply sent')
+    return redirect(url_for('show_post', post_id=post_id))
 
 @app.route('/reply/<int:post_id>/<int:uid>', methods=['POST'])
 def reply_comment(post_id, uid):
@@ -488,6 +669,49 @@ def search_post_tags():
         flash('No postings found matching your search')
     return render_template('search.html', postings=postings, query=tag_query)
 
+@app.route('/profile/edit/', methods=['POST'])
+def edit_profile():
+    """A business changes its own contact email and description"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    if session.get('account_type') != 'business':
+        flash('Only business accounts have a profile to edit')
+        return redirect(url_for('index'))
+    contact_info = request.form.get('contact_info', '').strip() or None
+    description = request.form.get('description', '').strip() or None
+    if contact_info is not None:
+        if len(contact_info) > 250 or '@' not in contact_info:
+            flash('Please enter a valid email address (at most 250 characters)')
+            return redirect(url_for('getProfile', account_id=account_id))
+    if description is not None and len(description) > 500:
+        flash('The description can be at most 500 characters')
+        return redirect(url_for('getProfile', account_id=account_id))
+    with dbi.connect() as conn:
+        customer_db.update_business_profile(conn, account_id, contact_info,
+                                            description)
+        conn.commit()
+    flash('Profile updated')
+    return redirect(url_for('getProfile', account_id=account_id))
+
+
+@app.route('/my-customers/')
+def my_customers():
+    """List the logged-in business's customers: everyone who booked one of
+    its time slots or sent it an inquiry"""
+    account_id = session.get('account_id')
+    if account_id is None:
+        flash('Please log in first')
+        return redirect(url_for('login'))
+    if session.get('account_type') != 'business':
+        flash('Only business accounts have customers')
+        return redirect(url_for('index'))
+    with dbi.connect() as conn:
+        customers = customer_db.get_customers_of_business(conn, account_id)
+    return render_template('my_customers.html', page_title='My Customers',
+                           customers=customers)
+
 @app.route('/getProfile/<account_id>')
 def getProfile(account_id):
     account_type = session.get('account_type')
@@ -495,19 +719,21 @@ def getProfile(account_id):
         business = customer_db.get_business_profile(conn, account_id)
         followers = posting_db.count_followers(conn, account_id)
         tags = tag_db.get_business_tags(conn, account_id)
-    # only the business itself can edit tags
+    # only the business itself can edit tags and profile
     can_edit_tags = str(session.get('account_id')) == str(account_id)
     contact_info = business['contact_info'] if business else None
     description = business['description'] if business else None
     business_name = business['business_name'] if business else None
     return render_template('business-profile.html', account_id=account_id, account_type=account_type, business_name=business_name, contact_info=contact_info, description=description, 
                            followers=followers, tags=tags, can_edit_tags=can_edit_tags)
-
 @app.route('/follow/<account_id>', methods=['POST'])
 def follow_business(account_id):
     customer_id = session.get('account_id')
     if customer_id is None:
         flash('You must be logged in to follow a business')
+        return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can follow a business')
         return redirect(url_for('index'))
     with dbi.connect() as conn:
         added = customer_db.follow_business(conn, customer_id, account_id)
@@ -522,6 +748,9 @@ def unfollow_business(account_id):
     customer_id = session.get('account_id')
     if customer_id is None:
         flash('You must be logged in to unfollow a business')
+        return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can unfollow a business')
         return redirect(url_for('index'))
     with dbi.connect() as conn:
         unfollowed = customer_db.unfollow_business(conn, customer_id, account_id)
@@ -560,8 +789,15 @@ def like_post(post_id):
     if account_id is None:
         flash('You must be logged in to like a post')
         return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can like a post')
+        return redirect(url_for('index'))
 
     with dbi.connect() as conn:
+        post = posting_db.get_posting(conn, post_id)
+        if post is None or post['status'] != 'active':
+            flash('This posting is no longer available')
+            return redirect(url_for('customer_dashboard'))
         liked = posting_db.toggle_like(conn, post_id, account_id)
     if liked:
         flash('Post liked')
@@ -574,6 +810,9 @@ def comment_post(post_id):
     account_id = session.get('account_id')
     if account_id is None:
         flash('You must be logged in to comment')
+        return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can comment')
         return redirect(url_for('index'))
     
     comment = (request.form.get('comment', '')).strip()
@@ -595,6 +834,9 @@ def delete_comment(post_id):
     if account_id is None:
         flash('You must be logged in to delete a comment')
         return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can delete a comment')
+        return redirect(url_for('index'))
     
     with dbi.connect() as conn:
         deleted = posting_db.delete_comment(conn, post_id, account_id)
@@ -610,6 +852,9 @@ def book_slot(slot_id):
     if account_id is None:
         flash('You must be logged in to book a slot')
         return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can book a slot')
+        return redirect(url_for('index'))
 
     with dbi.connect() as conn:
         booked = posting_db.book_slot(conn, slot_id, account_id)
@@ -624,6 +869,9 @@ def unbook_slot(slot_id):
     account_id = session.get('account_id')
     if account_id is None:
         flash('You must be logged in to unbook a slot')
+        return redirect(url_for('index'))
+    if session.get('account_type') != 'customer':
+        flash('Only customers can unbook a slot')
         return redirect(url_for('index'))
 
     with dbi.connect() as conn:

@@ -44,7 +44,7 @@ def get_posting(conn, post_id):
     """Return one posting as a dict or None"""
     with dbi.dict_cursor(conn) as curs:
         curs.execute('''select post_id, account_id, post_type, title, price,
-                               description, image_link, created_at
+                               description, image_link, created_at, status
                         from posting
                         where post_id = %s''',
                      [post_id])
@@ -55,7 +55,7 @@ def get_postings_by_account(conn, account_id):
     """Return all postings made by one account, newest first"""
     with dbi.dict_cursor(conn) as curs:
         curs.execute('''select post_id, post_type, title, price, image_link,
-                               created_at,
+                               created_at, status,
                                (select count(*) from likes
                                 where likes.post_id = posting.post_id)
                                    as like_count,
@@ -114,6 +114,28 @@ def set_reply(conn, post_id, uid, reply):
         curs.execute('''update comments set reply = %s
                         where post_id = %s and uid = %s''',
                      [reply, post_id, uid])
+
+def set_status(conn, post_id, status):
+    """Set a posting's status: 'active' (shown in feeds and search) or
+    'inactive' (taken down) ;does not commit"""
+    with dbi.dict_cursor(conn) as curs:
+        curs.execute('''update posting set status = %s where post_id = %s''',
+                     [status, post_id])
+
+
+def get_time_slots_with_customers(conn, post_id):
+    """Like get_time_slots, plus the username of whoever booked each slot
+    (None if open); only the posting's owner can see"""
+    with dbi.dict_cursor(conn) as curs:
+        curs.execute('''select time_slot.slot_id, time_slot.start_time,
+                               time_slot.end_time, time_slot.customer_id,
+                               account.username
+                        from time_slot
+                        left join account on time_slot.customer_id = account.account_id
+                        where time_slot.post_id = %s
+                        order by time_slot.start_time''',
+                     [post_id])
+        return curs.fetchall()
 
 def get_time_slots(conn, post_id):
     """Return the time slots for a posting"""

@@ -9,7 +9,7 @@
 
 {% if posts %}
 <table>
-  <tr><th>Image</th><th>Title</th><th>Type</th><th>Price</th><th>Likes</th><th>Comments</th><th>Tags</th><th>Created</th></tr>
+  <tr><th>Image</th><th>Title</th><th>Type</th><th>Price</th><th>Likes</th><th>Comments</th><th>Tags</th><th>Created</th><th>Status</th></tr>
   {% for post in posts %}
   <tr>
     <td>
@@ -28,6 +28,17 @@
       {% endwith %}
     </td>
     <td>{{ post.created_at or '' }}</td>
+    <td>
+      {{ 'Active' if post.status == 'active' else 'Inactive' }}
+      <form method="post" action="{{ url_for('set_post_status', post_id=post.post_id) }}">
+        <input type="hidden" name="return_to" value="my_postings">
+        {% if post.status == 'active' %}
+        <button type="submit" name="action" value="take_down">Take down</button>
+        {% else %}
+        <button type="submit" name="action" value="put_back">Put back up</button>
+        {% endif %}
+      </form>
+    </td>
   </tr>
   {% endfor %}
 </table>
